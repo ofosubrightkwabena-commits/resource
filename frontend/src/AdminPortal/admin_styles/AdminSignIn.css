@@ -1,0 +1,521 @@
+@import url("https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Playfair+Display:wght@600;700&display=swap");
+
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+.ar-admin-signin {
+  --ar-navy: #1e2d5a;
+  --ar-deep-navy: #051744;
+  --ar-amber: #c4893a;
+  --ar-canvas: #faf9f6;
+  --ar-ink: #1a1c1a;
+  --ar-muted: #555762;
+  --ar-outline: #c6c6d0;
+  min-height: 100vh;
+  width: 100%;
+  display: grid;
+  place-items: center;
+  padding: 40px 32px;
+  background: var(--ar-canvas);
+  color: var(--ar-ink);
+  font-family: "Inter", sans-serif;
+}
+
+.ar-admin-signin *,
+.ar-admin-signin *::before,
+.ar-admin-signin *::after {
+  box-sizing: border-box;
+}
+
+.ar-admin-card {
+  display: grid;
+  grid-template-columns: minmax(300px, 0.72fr) minmax(0, 1fr);
+  width: min(1216px, 100%);
+  min-height: 626px;
+  overflow: hidden;
+  border-radius: 12px;
+  background: #fff;
+  box-shadow: 0 16px 28px rgba(26, 28, 26, 0.10), 0 3px 8px rgba(26, 28, 26, 0.04);
+}
+
+.ar-admin-brand-panel {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 52px 48px;
+  color: #fff;
+  background: linear-gradient(145deg, #1e2d5a 0%, #1e2d5a 60%, #253765 100%);
+}
+
+.ar-admin-brand-content {
+  width: 100%;
+  max-width: 410px;
+}
+
+.ar-admin-brand-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 15px;
+  margin-bottom: 42px;
+}
+
+.ar-admin-crest {
+  display: grid;
+  width: 56px;
+  height: 56px;
+  flex: 0 0 56px;
+  place-items: center;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 9px;
+  color: #ffbd69;
+  background: rgba(255, 255, 255, 0.10);
+}
+
+.ar-admin-crest svg {
+  width: 29px;
+  height: 29px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.ar-admin-brand-identity {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.ar-admin-brand-kicker {
+  color: #ffbd69;
+  font: 600 9px/1.4 "JetBrains Mono", monospace;
+  letter-spacing: 0.09em;
+}
+
+.ar-admin-brand-name {
+  color: #fff;
+  font: 600 22px/1.25 "Playfair Display", Georgia, serif;
+}
+
+.ar-admin-brand-message {
+  text-align: center;
+}
+
+.ar-admin-brand-message h1 {
+  margin: 0 0 12px;
+  color: #fff;
+  font: 600 30px/1.25 "Playfair Display", Georgia, serif;
+  letter-spacing: -0.02em;
+}
+
+.ar-admin-brand-message p {
+  max-width: 410px;
+  margin: 0 auto;
+  color: #aab6dd;
+  font-size: 14px;
+  line-height: 1.65;
+}
+
+.ar-admin-form-panel {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 54px 56px;
+  background: #fff;
+}
+
+.ar-admin-form-inner {
+  width: 100%;
+  max-width: 600px;
+}
+
+.ar-admin-form-heading {
+  margin-bottom: 34px;
+}
+
+.ar-admin-form-heading h2 {
+  margin: 0 0 5px;
+  color: var(--ar-deep-navy);
+  font: 600 32px/1.25 "Playfair Display", Georgia, serif;
+  letter-spacing: -0.025em;
+}
+
+.ar-admin-form-heading p {
+  margin: 0;
+  color: var(--ar-muted);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.ar-admin-form {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+}
+
+.ar-admin-field {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.ar-admin-field > label {
+  color: #252725;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.ar-admin-input-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-height: 42px;
+  border: 1px solid var(--ar-outline);
+  border-radius: 6px;
+  background: #f4f3f0;
+  box-shadow: 0 1px 2px rgba(26, 28, 26, 0.06);
+  transition: border-color 150ms ease, box-shadow 150ms ease, background 150ms ease;
+}
+
+.ar-admin-input-wrap:focus-within {
+  border-color: var(--ar-navy);
+  background: #fff;
+  box-shadow: 0 0 0 3px rgba(30, 45, 90, 0.12);
+}
+
+.ar-admin-input-icon {
+  display: grid;
+  width: 39px;
+  flex: 0 0 39px;
+  place-items: center;
+  color: #777982;
+}
+
+.ar-admin-input-icon svg,
+.ar-admin-password-toggle svg,
+.ar-admin-resend-button svg,
+.ar-admin-submit-button svg {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.ar-admin-input-wrap input {
+  width: 100%;
+  min-width: 0;
+  height: 40px;
+  padding: 0 10px 0 0;
+  border: 0;
+  outline: 0;
+  color: var(--ar-navy);
+  background: transparent;
+  font: 400 14px/1.4 "Inter", sans-serif;
+}
+
+.ar-admin-input-wrap input::placeholder {
+  color: rgba(30, 45, 90, 0.48);
+  opacity: 1;
+}
+
+.ar-admin-field-help {
+  margin: -1px 0 0;
+  color: #62636b;
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.ar-admin-password-toggle {
+  display: grid;
+  width: 40px;
+  height: 40px;
+  flex: 0 0 40px;
+  place-items: center;
+  border: 0;
+  border-radius: 5px;
+  color: #777982;
+  background: transparent;
+  cursor: pointer;
+}
+
+.ar-admin-password-toggle:hover {
+  color: var(--ar-deep-navy);
+  background: rgba(30, 45, 90, 0.06);
+}
+
+/* OTP stage */
+.ar-admin-otp-panel {
+  min-width: 0;
+  margin: -2px 0 0;
+  padding: 17px 16px;
+  border: 1px solid rgba(30, 45, 90, 0.12);
+  border-radius: 8px;
+  background: #f4f3f0;
+}
+
+.ar-admin-otp-title {
+  margin: 0 0 7px;
+  color: var(--ar-deep-navy);
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.ar-admin-otp-description {
+  margin: 0 0 17px;
+  color: #62636b;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.ar-admin-otp-input {
+  width: 100%;
+  min-width: 0;
+  height: 46px;
+  padding: 0 12px;
+  border: 1px solid #c6cbd7;
+  border-radius: 5px;
+  outline: 0;
+  color: var(--ar-deep-navy);
+  background: #fff;
+  font: 500 16px/1.2 "JetBrains Mono", monospace;
+  letter-spacing: 0.18em;
+  text-align: center;
+  transition: border-color 150ms ease, box-shadow 150ms ease;
+}
+
+.ar-admin-otp-input::placeholder {
+  color: #39476d;
+  font: 400 12px/1.2 "Inter", sans-serif;
+  letter-spacing: normal;
+  opacity: 0.75;
+}
+
+.ar-admin-otp-input:focus {
+  border-color: var(--ar-navy);
+  box-shadow: 0 0 0 3px rgba(30, 45, 90, 0.12);
+}
+
+.ar-admin-otp-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 13px;
+}
+
+.ar-admin-resend-button,
+.ar-admin-back-button {
+  display: inline-flex;
+  min-height: 36px;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 7px 11px;
+  border: 1px solid transparent;
+  border-radius: 5px;
+  color: #4f515a;
+  background: #efeeeb;
+  cursor: pointer;
+  font: 400 12px/1.2 "Inter", sans-serif;
+  white-space: nowrap;
+}
+
+.ar-admin-resend-button svg {
+  width: 13px;
+  height: 13px;
+}
+
+.ar-admin-resend-button:hover:not(:disabled),
+.ar-admin-back-button:hover:not(:disabled) {
+  border-color: rgba(30, 45, 90, 0.16);
+  color: var(--ar-deep-navy);
+  background: #e9e8e5;
+}
+
+.ar-admin-resend-button:disabled,
+.ar-admin-back-button:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.ar-admin-back-button {
+  border-color: rgba(30, 45, 90, 0.16);
+  color: var(--ar-deep-navy);
+  background: transparent;
+}
+
+.ar-admin-error,
+.ar-admin-success {
+  margin: -8px 0 0;
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.ar-admin-error {
+  color: #a51d24;
+}
+
+.ar-admin-success {
+  color: #176b3a;
+}
+
+.ar-admin-submit-button {
+  display: flex;
+  width: 100%;
+  min-height: 52px;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  margin-top: -2px;
+  padding: 12px 18px;
+  border: 0;
+  border-radius: 6px;
+  color: #fff;
+  background: var(--ar-navy);
+  box-shadow: 0 2px 5px rgba(5, 23, 68, 0.18);
+  cursor: pointer;
+  font: 600 15px/1.35 "Inter", sans-serif;
+  transition: background 150ms ease, transform 150ms ease, box-shadow 150ms ease;
+}
+
+.ar-admin-submit-button:hover:not(:disabled) {
+  background: var(--ar-deep-navy);
+  box-shadow: 0 4px 9px rgba(5, 23, 68, 0.20);
+}
+
+.ar-admin-submit-button:active:not(:disabled) {
+  transform: translateY(1px);
+}
+
+.ar-admin-submit-button:disabled {
+  cursor: wait;
+  opacity: 0.7;
+}
+
+.ar-admin-submit-button svg {
+  width: 17px;
+  height: 17px;
+  stroke-width: 2.2;
+}
+
+.ar-admin-visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.ar-admin-signin button:focus-visible {
+  outline: 3px solid rgba(196, 137, 58, 0.55);
+  outline-offset: 2px;
+}
+
+@media (max-width: 900px) {
+  .ar-admin-signin {
+    padding: 24px;
+  }
+
+  .ar-admin-card {
+    grid-template-columns: minmax(250px, 0.75fr) minmax(0, 1fr);
+  }
+
+  .ar-admin-brand-panel {
+    padding: 36px 26px;
+  }
+
+  .ar-admin-form-panel {
+    padding: 40px 32px;
+  }
+
+  .ar-admin-form-heading h2 {
+    font-size: 28px;
+  }
+}
+
+@media (max-width: 680px) {
+  .ar-admin-signin {
+    display: block;
+    min-height: 100vh;
+    padding: 16px;
+  }
+
+  .ar-admin-card {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    border-radius: 10px;
+  }
+
+  .ar-admin-brand-panel {
+    padding: 28px 22px;
+  }
+
+  .ar-admin-brand-row {
+    margin-bottom: 20px;
+  }
+
+  .ar-admin-crest {
+    width: 46px;
+    height: 46px;
+    flex-basis: 46px;
+  }
+
+  .ar-admin-brand-message h1 {
+    font-size: 25px;
+  }
+
+  .ar-admin-brand-message p {
+    font-size: 12px;
+  }
+
+  .ar-admin-form-panel {
+    padding: 30px 22px 28px;
+  }
+
+  .ar-admin-form-heading {
+    margin-bottom: 25px;
+  }
+
+  .ar-admin-form-heading h2 {
+    font-size: 26px;
+  }
+
+  .ar-admin-form {
+    gap: 19px;
+  }
+}
+
+@media (max-width: 390px) {
+  .ar-admin-otp-actions {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .ar-admin-resend-button,
+  .ar-admin-back-button {
+    width: 100%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ar-admin-signin *,
+  .ar-admin-signin *::before,
+  .ar-admin-signin *::after {
+    transition-duration: 0.01ms !important;
+  }
+}
