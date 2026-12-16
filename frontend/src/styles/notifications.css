@@ -1,0 +1,264 @@
+@import url("https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@500&family=Playfair+Display:wght@600&display=swap");
+
+/* Notifications page: colours, type and elevation from DESIGN.md ("Academic Reserve"). */
+.nt-page {
+  --nt-primary: #051744;
+  --nt-primary-container: #1e2d5a;
+  --nt-secondary: #855402;
+  --nt-surface: #faf9f6;
+  --nt-surface-low: #f4f3f0;
+  --nt-surface-container: #efeeeb;
+  --nt-on-surface: #1a1c1a;
+  --nt-on-surface-variant: #45464f;
+  --nt-error: #ba1a1a;
+  --nt-card-border: rgba(30, 45, 90, .08);
+  --nt-card-shadow: 0 1px 3px rgba(30, 45, 90, .04), 0 4px 12px rgba(30, 45, 90, .03);
+
+  box-sizing: border-box;
+  flex: 1;
+  min-width: 0;
+  min-height: 100vh;
+  padding: 2rem;
+  background: var(--nt-surface);
+  color: var(--nt-on-surface);
+  font-family: "Inter", system-ui, sans-serif;
+}
+
+.nt-page *, .nt-page *::before, .nt-page *::after { box-sizing: inherit; }
+:where(.nt-page) :where(h1, h2, p) { margin: 0; } /* zero specificity, easy to override */
+:where(.nt-page) button { font: inherit; } /* zero specificity: .nt-tab / .nt-text-action fonts still apply */
+
+/* Header (display-lg + body-md) */
+.nt-header { margin-bottom: 3rem; }
+.nt-header h1 {
+  color: var(--nt-primary);
+  font: 600 32px/40px "Playfair Display", Georgia, serif;
+  letter-spacing: -.02em;
+}
+.nt-header p {
+  margin-top: .5rem;
+  color: var(--nt-on-surface-variant);
+  font-size: 14px;
+  line-height: 20px;
+}
+
+/* Toolbar: filter tabs + search */
+.nt-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 2rem;
+}
+.nt-toolbar-end { display: flex; align-items: center; gap: 1.5rem; }
+
+.nt-tabs {
+  display: inline-flex;
+  gap: .25rem;
+  padding: .25rem;
+  border-radius: 8px;
+  background: var(--nt-surface-container);
+}
+.nt-tab {
+  min-height: 32px;
+  padding: 0 1rem;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--nt-on-surface-variant);
+  font-size: 12px;
+  cursor: pointer;
+  transition: background .15s ease, color .15s ease;
+}
+.nt-tab:hover { color: var(--nt-primary); }
+.nt-tab--active {
+  background: #fff;
+  color: var(--nt-primary);
+  font-weight: 500;
+  box-shadow: 0 1px 3px rgba(30, 45, 90, .08);
+}
+.nt-tab:focus-visible, .nt-text-action:focus-visible {
+  outline: 2px solid var(--nt-primary-container);
+  outline-offset: 2px;
+}
+
+.nt-search {
+  display: flex;
+  align-items: center;
+  gap: .5rem;
+  width: 320px;
+  height: 40px;
+  padding: 0 12px;
+  border: 1px solid rgba(30, 45, 90, .20);
+  border-radius: 6px;
+  background: #fff;
+  transition: border-color .15s ease, box-shadow .15s ease;
+}
+.nt-search:focus-within {
+  border-color: var(--nt-primary-container);
+  box-shadow: 0 0 0 3px rgba(30, 45, 90, .12);
+}
+.nt-search svg {
+  flex-shrink: 0;
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: #757680;
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+.nt-search input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  border: none;
+  outline: none;
+  background: transparent;
+  color: var(--nt-primary-container);
+  font: inherit;
+  font-size: 12px;
+}
+.nt-search input::placeholder { color: rgba(30, 45, 90, .40); }
+
+.nt-text-action {
+  padding: 4px 0;
+  border: none;
+  background: transparent;
+  color: var(--nt-secondary);
+  font: 500 9px/12px "JetBrains Mono", monospace;
+  letter-spacing: .05em;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.nt-text-action:hover { color: var(--nt-primary); }
+
+/* Cards (Level 1 elevation, amber accent on the left) */
+.nt-list {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.nt-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1.5rem;
+  min-height: 100px;
+  padding: 1.25rem 1.5rem 1.25rem 1.75rem;
+  border: 1px solid var(--nt-card-border);
+  border-left: 3px solid var(--nt-secondary);
+  border-radius: 12px;
+  background: #fff;
+  box-shadow: var(--nt-card-shadow);
+}
+.nt-card-main { min-width: 0; }
+.nt-card-title {
+  display: flex;
+  align-items: center;
+  gap: .5rem;
+  color: var(--nt-primary);
+  font: 600 20px/28px "Playfair Display", Georgia, serif;
+  letter-spacing: -.01em;
+}
+.nt-card:not(.nt-card--unread) .nt-card-title { color: var(--nt-primary-container); }
+.nt-unread-dot {
+  flex-shrink: 0;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #c4893a;
+}
+.nt-card-message {
+  margin-top: .25rem;
+  color: var(--nt-on-surface-variant);
+  font-size: 12px;
+  line-height: 18px;
+}
+.nt-card-meta {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  margin-top: .375rem;
+  color: var(--nt-on-surface-variant);
+  font-size: 11px;
+  line-height: 16px;
+}
+
+.nt-card-slot {
+  flex-shrink: 0;
+  text-align: right;
+}
+.nt-slot-eyebrow {
+  color: var(--nt-secondary);
+  font: 500 9px/12px "JetBrains Mono", monospace;
+  letter-spacing: .05em;
+}
+.nt-slot-eyebrow--warning { color: var(--nt-error); }
+.nt-slot-eyebrow--muted { color: var(--nt-on-surface-variant); }
+.nt-slot-time {
+  margin-top: .25rem;
+  color: var(--nt-on-surface);
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 22px;
+  white-space: nowrap;
+}
+.nt-slot-hall {
+  margin-top: .125rem;
+  color: var(--nt-on-surface-variant);
+  font-size: 11px;
+  line-height: 16px;
+}
+
+/* States */
+.nt-empty {
+  padding: 2.5rem 1rem;
+  border-radius: 8px;
+  background: var(--nt-surface-low);
+  color: var(--nt-on-surface-variant);
+  font-size: 13px;
+  text-align: center;
+}
+.nt-alert {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: .75rem 1rem;
+  margin-bottom: 1.25rem;
+  border-left: 2px solid var(--nt-error);
+  border-radius: 8px;
+  background: #ffdad6;
+}
+.nt-alert p { color: #93000a; font-size: 12px; line-height: 18px; }
+
+.nt-visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* Tablet and mobile */
+@media (max-width: 1023px) {
+  .nt-toolbar { flex-direction: column; align-items: stretch; }
+  .nt-toolbar-end { justify-content: space-between; }
+  .nt-search { width: 100%; max-width: 420px; margin-left: auto; }
+}
+@media (max-width: 767px) {
+  .nt-page { padding: 1rem; }
+  .nt-header { margin-bottom: 2rem; }
+  .nt-header h1 { font-size: 26px; line-height: 34px; letter-spacing: -.01em; }
+  .nt-tabs { align-self: flex-start; }
+  .nt-toolbar-end { flex-direction: column-reverse; align-items: stretch; gap: .75rem; }
+  .nt-toolbar-end .nt-text-action { align-self: flex-end; }
+  .nt-search { max-width: none; }
+  .nt-card { flex-direction: column; align-items: flex-start; gap: .75rem; padding: 1rem 1rem 1rem 1.25rem; }
+  .nt-card-title { font-size: 18px; line-height: 24px; }
+  .nt-card-slot { text-align: left; }
+}

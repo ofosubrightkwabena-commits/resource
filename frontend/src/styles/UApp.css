@@ -87,6 +87,13 @@ form button{
     box-shadow: 0 4px 15px rgba(0, 0, 0, 0.1);
     cursor: pointer;
 }
+form button:disabled{
+    opacity: 0.6;
+    cursor: wait;
+}
+form input:disabled{
+    background-color: #f3f3f3;
+}
 #sign h2{
     font-size: 35px;
     font-family: serif;

@@ -1,4 +1,6 @@
 <?php
+    require_once __DIR__ . '/json.php';
+
     class Router{
         public static array $routes = [];
 
@@ -30,8 +32,7 @@
                 }
             }
 
-            http_response_code(404);
-            echo json_encode(["error" => "Undefined route"]);
+            send_json(["success" => false, "error" => "Undefined route"], 404);
         }
     }
 ?>

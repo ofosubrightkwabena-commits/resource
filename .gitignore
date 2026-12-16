@@ -1,0 +1,5 @@
+# Database credentials (written by backend/setup/setup.sh)
+backend/db_credentials.php
+
+# Uploaded files
+backend/uploads/

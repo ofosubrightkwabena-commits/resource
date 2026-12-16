@@ -9,6 +9,7 @@ export default defineConfig({
 
 import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vite';
+import process from 'node:process';
 
 function pagesHtmlFallback() {
   return {
@@ -21,7 +22,8 @@ function pagesHtmlFallback() {
         const applicationRoutes = [
           '/dashboard',
           '/browse-halls',
-          '/bookings'
+          '/bookings',
+          '/notifications'
         ];
 
         if (applicationRoutes.includes(url)) {
@@ -34,6 +36,20 @@ function pagesHtmlFallback() {
   };
 }
 
+// Client API: /api/* is forwarded to the Apache site "client.backend"
+// (backend/setup/setup.sh). Going through the dev server keeps the session
+// cookie first-party, so the browser sends it with every API call.
+const clientApiTarget = process.env.CLIENT_API_TARGET ?? 'http://127.0.0.1';
+
 export default defineConfig({
-  plugins: [react(), pagesHtmlFallback()]
+  plugins: [react(), pagesHtmlFallback()],
+  server: {
+    proxy: {
+      '/api': {
+        target: clientApiTarget,
+        headers: { host: 'client.backend' },
+        rewrite: (path) => path.replace(/^\/api/, ''),
+      },
+    },
+  },
 });

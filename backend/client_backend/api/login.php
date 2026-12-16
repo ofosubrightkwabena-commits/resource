@@ -1,22 +1,54 @@
 <?php
-    include 'includes/json.php';
-    
+    require_once __DIR__ . '/../includes/json.php';
+    require_once __DIR__ . '/../includes/session.php';
+    require_once __DIR__ . '/../db_connect/config.php';
+
     class AuthenticateUser{
+        // Hash used when the email is unknown, so a wrong email takes as long as a wrong password.
+        private const DUMMY_HASH = '$2y$12$yoccNoTktZocWL0uaGFokuGepzG3cWW0Lh8xS.TskYqnSs6TJFmbG';
+
         public static function Authlogin(string $email, string $password){
-            include 'db_connect/config.php';
-            $query = "SELECT usr_passcode FROM users WHERE user_name = ?";
-            $stmt = $conn->prepare($query);
+            $conn = db();
+            $stmt = $conn->prepare("SELECT id, password_hash, onboarded_at FROM course_reps WHERE email = ? AND status = 'active'");
             $stmt->bind_param("s",$email);
             $stmt->execute();
-            $result = $stmt->get_result();
-            if($result->num_rows > 0){
-                $row = $result->fetch_assoc();
-                $retVal = (password_verify($password,$row['usr_passcode'])) ? send_json(["redirect"=>"/public/onboard.html"]) : send_json(["error" => "Invalid Credentials"]);
-                echo $retVal;
-                session_start();
-            }else{
-                send_json(["error"=>"Non-exsistent Account, Contact Admin"]);
+            $row = $stmt->get_result()->fetch_assoc();
+
+            $valid = password_verify($password, $row['password_hash'] ?? self::DUMMY_HASH);
+            if (!$row || !$valid) {
+                send_json(["error" => "Invalid email or password. If you don't have an account, contact the admin."], 401);
             }
+
+            if (password_needs_rehash($row['password_hash'], PASSWORD_DEFAULT)) {
+                $newHash = password_hash($password, PASSWORD_DEFAULT);
+                $update = $conn->prepare("UPDATE course_reps SET password_hash = ? WHERE id = ?");
+                $update->bind_param("si", $newHash, $row['id']);
+                $update->execute();
+            }
+
+            $update = $conn->prepare("UPDATE course_reps SET last_login_at = NOW() WHERE id = ?");
+            $update->bind_param("i", $row['id']);
+            $update->execute();
+
+            // Start the session before responding: send_json() ends the request.
+            start_rep_session();
+            session_regenerate_id(true);
+            $_SESSION['rep_id'] = (int)$row['id'];
+            session_write_close();
+
+            // Reps who haven't uploaded a timetable yet go to onboarding first.
+            $redirect = $row['onboarded_at'] === null ? "/public/onboard.html" : "/dashboard";
+            send_json(["success" => true, "redirect" => $redirect]);
+        }
+
+        public static function profile(int $repId): array {
+            $stmt = db()->prepare(
+                "SELECT id, student_id, full_name, email, phone, school, programme, level, onboarded_at
+                 FROM course_reps WHERE id = ?"
+            );
+            $stmt->bind_param("i", $repId);
+            $stmt->execute();
+            return $stmt->get_result()->fetch_assoc();
         }
     }
 ?>

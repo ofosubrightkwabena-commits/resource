@@ -1,13 +1,20 @@
 <?php
+    // Requests through the Vite proxy are same-origin, and browsers send no
+    // Origin header on same-origin GETs, so a missing Origin is allowed.
+    // Cross-origin requests must come from a listed origin.
     $allowedOrigins = ["http://localhost:5173"];
-    if(isset($_SERVER['HTTP_ORIGIN']) && in_array($_SERVER['HTTP_ORIGIN'],$allowedOrigins)){
-        header("Access-Control-Allow-Origin: ".$_SERVER['HTTP_ORIGIN']);
+    $origin = $_SERVER['HTTP_ORIGIN'] ?? null;
+
+    if ($origin !== null) {
+        if (!in_array($origin, $allowedOrigins, true)) {
+            header("X-Error-Message: Blocked");
+            http_response_code(403);
+            exit;
+        }
+        header("Access-Control-Allow-Origin: " . $origin);
         header('Access-Control-Allow-Credentials: true');
-        header('Allow-Control-Max-Age: 86400');
-    }else{
-        header("X-Error-Message: Blocked");
-        http_response_code(403);
-        exit;
+        header('Access-Control-Max-Age: 86400');
+        header('Vary: Origin');
     }
 
     if($_SERVER['REQUEST_METHOD'] === 'OPTIONS'){
@@ -19,7 +26,7 @@
 
     $method = $_SERVER['REQUEST_METHOD'];
     if($method !== 'POST' && $method !== 'GET'){
-        http_response_code(403);
+        http_response_code(405);
         exit;
     }
 ?>

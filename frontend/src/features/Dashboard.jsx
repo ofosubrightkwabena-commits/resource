@@ -1,32 +1,48 @@
-/* import React from "react"; */
+import { useCallback, useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { apiRequest } from "../services/api";
 import "../styles/dashboard.css";
 
-/**
- * Expected dashboardData shape:
- * {
- *   statistics: { upcoming_today: number, vacant_spaces: number },
- *   current_booking: null | {
- *     course_code, course_title, hall_name, hall_code,
- *     lecturer_name, start_time, end_time, duration_minutes,
- *     minutes_until_start, minutes_remaining, status
- *   },
- *   upcoming_schedule: [{
- *     id, start_time, course_code, course_title, hall_code,
- *     duration_minutes, capacity, lecturer_name, status
- *   }]
- * }
- *
- * Pass dashboardData from the parent after fetching your PHP API.
- * When it is omitted, the component displays the requested dummy states.
- */
-function Dashboard({
-  dashboardData,
-  onViewBookings,
-  onQuickReserve,
-  onEquipmentRequisition,
-}) {
+const REFRESH_MS = 60_000; // keep "doors open in" and free halls current
+
+function Dashboard() {
   const navigate = useNavigate();
+  const [dashboardData, setDashboardData] = useState(null);
+  const [status, setStatus] = useState("loading"); // loading | ready | error | stale
+  const [errorMessage, setErrorMessage] = useState("");
+
+  const loadDashboard = useCallback(() => {
+    apiRequest("dashboard").then(
+      (data) => {
+        setDashboardData(data.dashboard);
+        setStatus("ready");
+      },
+      (error) => {
+        if (error.status === 401) {
+          window.location.replace("/public/userin.html");
+          return;
+        }
+        setErrorMessage(error.message);
+        // Keep showing the last data if we had some.
+        setStatus((previous) => (previous === "ready" || previous === "stale" ? "stale" : "error"));
+      }
+    );
+  }, []);
+
+  useEffect(() => {
+    loadDashboard();
+    const timer = setInterval(loadDashboard, REFRESH_MS);
+    const onVisible = () => {
+      if (document.visibilityState === "visible") loadDashboard();
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
+  }, [loadDashboard]);
+
+  const loading = status === "loading";
 
   const statistics = dashboardData?.statistics ?? {};
   const upcomingToday = statistics.upcoming_today ?? 0;
@@ -37,6 +53,7 @@ function Dashboard({
     : [];
 
   const goToBrowseHalls = () => navigate("/browse-halls");
+  const goToBookings = () => navigate("/bookings");
 
   const formatTime = (value) => {
     if (!value) return "--:--";
@@ -52,14 +69,17 @@ function Dashboard({
     return String(value).slice(0, 5);
   };
 
-  const formatDuration = (minutes) => {
+  // 72 -> "1 hr 12 min", 5 -> "5 min"
+  const formatMinutes = (minutes) => formatDuration(Math.max(0, minutes ?? 0));
+
+  function formatDuration(minutes) {
     if (minutes == null) return "";
     const hours = Math.floor(minutes / 60);
     const remainder = minutes % 60;
     if (hours && remainder) return `${hours} hr ${remainder} min`;
     if (hours) return `${hours} hr`;
     return `${remainder} min`;
-  };
+  }
 
   return (
     <main className="ar-dashboard">
@@ -83,6 +103,18 @@ function Dashboard({
         </button>
       </section>
 
+      {(status === "error" || status === "stale") && (
+        <div className="ar-alert" role="alert">
+          <p>
+            {status === "stale" ? "Couldn't refresh the dashboard. " : "Couldn't load your dashboard. "}
+            {errorMessage}
+          </p>
+          <button type="button" className="ar-text-action" onClick={loadDashboard}>
+            TRY AGAIN <span aria-hidden="true">↻</span>
+          </button>
+        </div>
+      )}
+
       <section className="ar-overview-grid" aria-label="Dashboard overview">
         <div className="ar-stat-group">
           <article className="ar-card ar-stat-card">
@@ -93,11 +125,11 @@ function Dashboard({
               </span>
             </div>
             <div className="ar-stat-value-row">
-              <strong className="ar-stat-value">{upcomingToday}</strong>
+              <strong className="ar-stat-value">{loading ? "–" : upcomingToday}</strong>
               <span className="ar-stat-description">Upcoming Today</span>
             </div>
             <p className="ar-stat-footnote">
-              {upcomingToday > 0 ? "Your scheduled sessions for today" : "No sessions scheduled yet"}
+              {loading ? "Loading…" : upcomingToday > 0 ? "Your booked sessions still to come today" : "No sessions booked for the rest of today"}
             </p>
           </article>
 
@@ -109,7 +141,7 @@ function Dashboard({
               </span>
             </div>
             <div className="ar-stat-value-row">
-              <strong className="ar-stat-value">{vacantSpaces}</strong>
+              <strong className="ar-stat-value">{loading ? "–" : vacantSpaces}</strong>
               <span className="ar-stat-description">Vacant Spaces</span>
             </div>
             {<p className="ar-stat-footnote ar-stat-link" onClick={goToBrowseHalls} role="button" tabIndex={0}
@@ -139,13 +171,15 @@ function Dashboard({
         <section className="ar-current-booking" aria-label="Current booking">
           <div className="ar-current-topline">
             <div className="ar-current-status">
-              <span className="ar-imminent-badge">CURRENT SESSION</span>
-              {currentBooking.minutes_until_start != null && (
-                <span className="ar-door-time">
-                  <span className="ar-status-dot" />
-                  Doors open in {currentBooking.minutes_until_start} min
-                </span>
-              )}
+              <span className="ar-imminent-badge">
+                {currentBooking.minutes_until_start != null ? "NEXT SESSION" : "CURRENT SESSION"}
+              </span>
+              <span className="ar-door-time">
+                <span className="ar-status-dot" />
+                {currentBooking.minutes_until_start != null
+                  ? `Doors open in ${formatMinutes(currentBooking.minutes_until_start)}`
+                  : `In session · ${formatMinutes(currentBooking.minutes_remaining)} left`}
+              </span>
             </div>
             {currentBooking.hall_code && (
               <span className="ar-room-code">CODE: {currentBooking.hall_code}</span>
@@ -168,10 +202,15 @@ function Dashboard({
           <div className="ar-current-progress">
             <div className="ar-progress-heading">
               <span><UserCheckIcon /> Booking status</span>
-              <strong>{currentBooking.status || "Confirmed"}</strong>
+              <strong>{currentBooking.status || "CONFIRMED"}</strong>
             </div>
             <div className="ar-progress-track"><span /></div>
             {currentBooking.hall_name && <p className="ar-progress-caption">{currentBooking.hall_name}</p>}
+            {currentBooking.status === "PENDING" && currentBooking.confirm_by && (
+              <p className="ar-progress-caption ar-confirm-warning">
+                Not confirmed yet: confirm by {currentBooking.confirm_by} or the hall will be released.
+              </p>
+            )}
           </div>
         </section>
       )}
@@ -182,12 +221,12 @@ function Dashboard({
           <span className="ar-eyebrow">REP CREDENTIALS ACTIVE</span>
         </div>
         <div className="ar-quick-grid">
-          <button className="ar-card ar-quick-card" onClick={onQuickReserve || goToBrowseHalls}>
+          <button className="ar-card ar-quick-card" onClick={goToBrowseHalls}>
             <span className="ar-icon-tile ar-icon-blue"><AddSquareIcon /></span>
             <span className="ar-quick-title">Quick Reserve</span>
             <span className="ar-quick-description">Lock an available lecture hall</span>
           </button>
-          <button className="ar-card ar-quick-card" onClick={onEquipmentRequisition}>
+          <button className="ar-card ar-quick-card" onClick={goToBookings}>
             <span className="ar-icon-tile ar-icon-neutral"><EquipmentIcon /></span>
             <span className="ar-quick-title">Equipment Requisition</span>
             <span className="ar-quick-description">Mics, stands &amp; teleprompter</span>
@@ -201,7 +240,7 @@ function Dashboard({
             <h2>Upcoming Schedule Timeline</h2>
             <p>Confirmed reservations for today</p>
           </div>
-          <button className="ar-text-action" onClick={onViewBookings}>
+          <button className="ar-text-action" onClick={goToBookings}>
             VIEW BOOKINGS <span aria-hidden="true">→</span>
           </button>
         </div>

@@ -1,4 +1,4 @@
 <?php
-    include 'includes/cors.php';
-    include 'includes/pages.php';
+    include __DIR__ . '/includes/cors.php';
+    include __DIR__ . '/includes/pages.php';
 ?>

@@ -1,15 +1,16 @@
 import { useState,useEffect } from 'react';
 import '/src/components/notification.css';
 
+// Shows `message` when mounted and hides it after 5 seconds.
+// Give it a new `key` to show it again, even with the same text.
 function Notification({message}){
-    let [reveal,setReveal] = useState();
+    const [reveal,setReveal] = useState(Boolean(message));
 
     useEffect(() => {
         if (!message) {
             return;
         }
-        
-        setReveal(true);
+
         const timer = setTimeout(() => {
             setReveal(false);
         }, 5000);
@@ -23,7 +24,7 @@ function Notification({message}){
     return(
        <>
             
-                <div id="alert" className={reveal ? "show":""}>
+                <div id="alert" className={reveal ? "show":""} role="alert">
                     <p className='svg'>
                         <svg xmlns="http://www.w3.org/2000/svg" width="1.5em" height="1.5em" viewBox="0 0 24 24">
                             <path fill="#ff2600da" d="M12.5 8.752a.5.5 0 0 0-1 0v6a.5.5 0 0 0 1 0Z"></path>

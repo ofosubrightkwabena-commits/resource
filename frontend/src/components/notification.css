@@ -8,9 +8,11 @@
     align-items: center;
     justify-content: center;
     gap: 2.5px;
-    width: 200px;
-    height: 50px;
-    padding: 2px 10px 2px 5px;
+    /* Grows with the message (server errors can be a sentence long). */
+    width: max-content;
+    max-width: min(340px, calc(100vw - 40px));
+    min-height: 50px;
+    padding: 6px 10px 6px 5px;
     border-radius: 5px;
     background-color: #ff745c2c;
     box-shadow: 0 20px 25px -5px rgba(0,0,0,0.1), 0px 10px 10px -5px rgba(0,0,0,0.4), 0 0 1px 0 rgba(0, 0, 0, 0.1);
@@ -23,6 +25,7 @@
 
 .svg{
     margin: 2.7px 3px;
+    flex-shrink: 0;
 }
 
 .notify{
