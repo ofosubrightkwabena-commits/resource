@@ -3,3 +3,10 @@ backend/db_credentials.php
 
 # Uploaded files
 backend/uploads/
+
+# Kept local only: credentials template, database scripts and local setup
+backend/db_credentials.example.php
+backend/database/schema.sql
+backend/database/seed.sql
+backend/setup/setup.sh
+backend/setup/client.backend.conf
