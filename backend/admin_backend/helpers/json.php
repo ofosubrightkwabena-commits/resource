@@ -5,4 +5,9 @@
         echo json_encode($data);
         exit;
     }
+
+    // Shorthand for a failed request with a message the frontend can show.
+    function send_error(string $message, int $status = 400, array $extra = []) {
+        send_json(array_merge(['success' => false, 'message' => $message], $extra), $status);
+    }
 ?>

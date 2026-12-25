@@ -3,18 +3,10 @@ import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import Dashboard from "./Dashboard";
 import BrowseHalls from "./BrowseHalls";
 import Notifications from "./Notifications";
+import MyBookings from "./MyBookings";
 import NavBar from "../components/navbar";
 import { apiRequest } from "../services/api";
 
-// Placeholder until the page is built.
-function ComingSoon({ title }) {
-  return (
-    <main className="coming-soon">
-      <h1>{title}</h1>
-      <p>This page is coming soon.</p>
-    </main>
-  );
-}
 
 function AppRoutes() {
   return (
@@ -22,7 +14,7 @@ function AppRoutes() {
         <Route path="/public/pages.html" element={<Navigate to="/dashboard" replace />} />
         <Route path="/dashboard" element={<Dashboard />} />
         <Route path="/browse-halls" element={<BrowseHalls/>}/>
-        <Route path="/bookings" element={<ComingSoon title="My Bookings" />} />
+        <Route path="/bookings" element={<MyBookings />} />
         <Route path="/notifications" element={<Notifications />} />
         <Route path="*" element={<Navigate to="/dashboard" replace />} />
     </Routes>

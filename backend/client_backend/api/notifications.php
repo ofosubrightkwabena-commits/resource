@@ -9,12 +9,11 @@
                         b.id AS booking_id, b.booking_date, b.status AS booking_status,
                         h.hall_code, h.name AS hall_name,
                         p.start_time, p.end_time,
-                        c.course_code, c.course_title
+                        b.course_code, b.course_title
                  FROM notifications n
                  LEFT JOIN bookings b ON b.id = n.booking_id AND b.rep_id = n.rep_id
                  LEFT JOIN halls    h ON h.id = b.hall_id
                  LEFT JOIN periods  p ON p.id = b.period_id
-                 LEFT JOIN courses  c ON c.id = b.course_id
                  WHERE n.rep_id = ?
                  ORDER BY n.created_at DESC, n.id DESC
                  LIMIT ?"

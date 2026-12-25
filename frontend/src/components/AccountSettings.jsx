@@ -140,8 +140,8 @@ function PasswordForm({ rep }) {
 /**
  * Account settings panel that slides in from the left.
  * Reps can update their phone number and password. Name, email, student ID,
- * school, programme and level are managed by the admin, and there is
- * deliberately no way to delete the account.
+ * department and cohort are managed by the admin, and there is deliberately
+ * no way to delete the account.
  *
  * `sessionKey` should change each time the panel opens, so the forms start clean.
  */
@@ -220,9 +220,8 @@ function AccountSettings({ open, onClose, rep, onRepChange, sessionKey }) {
                 <ReadOnlyField label="Full name" value={rep.full_name} />
                 <ReadOnlyField label="Student ID" value={rep.student_id} />
                 <ReadOnlyField label="Email" value={rep.email} />
-                <ReadOnlyField label="School" value={rep.school} />
-                <ReadOnlyField label="Programme" value={rep.programme} />
-                <ReadOnlyField label="Level" value={rep.level ? `Level ${rep.level}` : null} />
+                <ReadOnlyField label="Department" value={rep.department_name} />
+                <ReadOnlyField label="Cohort" value={rep.cohort_name} />
               </dl>
               <p className="account-hint">These details are managed by the admin. Contact them if anything is wrong.</p>
             </section>

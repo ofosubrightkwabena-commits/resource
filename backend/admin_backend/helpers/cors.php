@@ -1,9 +1,12 @@
 <?php
-    $allowedOrigins = ["http://localhost:5173"];
-    if(isset($_SERVER['HTTP_ORIGIN']) && in_array($_SERVER['HTTP_ORIGIN'],$allowedOrigins)){
+    require_once __DIR__ . '/../config/load.php';
+
+    $allowedOrigins = app_settings()['allowed_origins'];
+    if(isset($_SERVER['HTTP_ORIGIN']) && in_array($_SERVER['HTTP_ORIGIN'],$allowedOrigins,true)){
         header("Access-Control-Allow-Origin: ".$_SERVER['HTTP_ORIGIN']);
         header('Access-Control-Allow-Credentials: true');
-        header('Allow-Control-Max-Age: 86400');
+        header('Access-Control-Max-Age: 86400');
+        header('Vary: Origin');
     }else{
         header("X-Error-Message: Blocked");
         http_response_code(403);

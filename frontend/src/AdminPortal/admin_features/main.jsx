@@ -1,6 +1,6 @@
 import { createRoot } from "react-dom/client";
-import AdminSignIn from "./AdminSignIn";
+import AdminApp from "./AdminApp";
 const root = createRoot(document.getElementById('root'));
 root.render(
-    <AdminSignIn />
+    <AdminApp />
 )

@@ -3,7 +3,17 @@ import { useNavigate } from "react-router-dom";
 import { apiRequest } from "../services/api";
 import "../styles/dashboard.css";
 
-const REFRESH_MS = 60_000; // keep "doors open in" and free halls current
+const REFRESH_MS = 60_000; // keep "starts in" and free halls current
+
+// display_status from the API (backend/shared/booking_rules.php) -> badge text
+const STATUS_LABELS = {
+  scheduled: "BOOKED",
+  pending_activation: "READY TO START",
+  overdue: "OVERDUE",
+  in_session: "IN SESSION",
+  completed: "COMPLETED",
+  no_show: "NOT STARTED",
+};
 
 function Dashboard() {
   const navigate = useNavigate();
@@ -43,6 +53,27 @@ function Dashboard() {
   }, [loadDashboard]);
 
   const loading = status === "loading";
+  const [starting, setStarting] = useState(false);
+  const [startError, setStartError] = useState("");
+
+  // "Start lecture": tells the system the class is happening in the hall.
+  async function startLecture(bookingId) {
+    setStarting(true);
+    setStartError("");
+    try {
+      await apiRequest("start-lecture", { method: "POST", body: { booking_id: bookingId } });
+      loadDashboard();
+    } catch (error) {
+      if (error.status === 401) {
+        window.location.replace("/public/userin.html");
+        return;
+      }
+      setStartError(error.message);
+      loadDashboard(); // the booking may have changed (e.g. revoked)
+    } finally {
+      setStarting(false);
+    }
+  }
 
   const statistics = dashboardData?.statistics ?? {};
   const upcomingToday = statistics.upcoming_today ?? 0;
@@ -158,11 +189,12 @@ function Dashboard() {
             <span className="ar-policy-tag">POLICY DOC</span>
           </div>
           <p>
-            Course Representatives must secure hall sign-off at least 45
-            minutes prior to scheduled lecture starts. Any unconfirmed
-            chambers revert to open study space. Each course rep is privy to
-            a maximum of 2 reservations per day. Lecture halls cannot be
-            prebooked for upcoming days, hence reps should be reserve halls in hast.
+            Each course rep can book at most 2 halls a day, for today only:
+            booking opens at 06:00 each morning, and halls cannot be booked for
+            upcoming days. Enter the course you're booking for. When your class begins,
+            press Start lecture (it opens 5 minutes before the start). If a
+            lecture hasn't been started 30 minutes after its start time, an
+            administrator may release the hall for others.
           </p>
         </aside>
       </section>
@@ -172,13 +204,15 @@ function Dashboard() {
           <div className="ar-current-topline">
             <div className="ar-current-status">
               <span className="ar-imminent-badge">
-                {currentBooking.minutes_until_start != null ? "NEXT SESSION" : "CURRENT SESSION"}
+                {currentBooking.display_status === "in_session" ? "CURRENT SESSION" : "NEXT SESSION"}
               </span>
               <span className="ar-door-time">
                 <span className="ar-status-dot" />
-                {currentBooking.minutes_until_start != null
-                  ? `Doors open in ${formatMinutes(currentBooking.minutes_until_start)}`
-                  : `In session · ${formatMinutes(currentBooking.minutes_remaining)} left`}
+                {currentBooking.display_status === "in_session"
+                  ? `In session · ${formatMinutes(currentBooking.minutes_remaining)} left`
+                  : currentBooking.minutes_until_start != null
+                    ? `Starts in ${formatMinutes(currentBooking.minutes_until_start)}`
+                    : "Not started yet"}
               </span>
             </div>
             {currentBooking.hall_code && (
@@ -202,15 +236,31 @@ function Dashboard() {
           <div className="ar-current-progress">
             <div className="ar-progress-heading">
               <span><UserCheckIcon /> Booking status</span>
-              <strong>{currentBooking.status || "CONFIRMED"}</strong>
+              <strong>{STATUS_LABELS[currentBooking.display_status] || currentBooking.status}</strong>
             </div>
             <div className="ar-progress-track"><span /></div>
             {currentBooking.hall_name && <p className="ar-progress-caption">{currentBooking.hall_name}</p>}
-            {currentBooking.status === "PENDING" && currentBooking.confirm_by && (
-              <p className="ar-progress-caption ar-confirm-warning">
-                Not confirmed yet: confirm by {currentBooking.confirm_by} or the hall will be released.
+            {currentBooking.display_status === "scheduled" && (
+              <p className="ar-progress-caption">
+                Start lecture opens at {currentBooking.start_opens_at}.
               </p>
             )}
+            {currentBooking.display_status === "overdue" && (
+              <p className="ar-progress-caption ar-confirm-warning">
+                Not started: since {currentBooking.overdue_at} an administrator may release this hall. Start it now if your class is on.
+              </p>
+            )}
+            {currentBooking.can_start && (
+              <button
+                type="button"
+                className="ar-button ar-start-button"
+                onClick={() => startLecture(currentBooking.id)}
+                disabled={starting}
+              >
+                {starting ? "Starting…" : "Start lecture"}
+              </button>
+            )}
+            {startError && <p className="ar-progress-caption ar-confirm-warning" role="alert">{startError}</p>}
           </div>
         </section>
       )}
@@ -265,11 +315,10 @@ function Dashboard() {
                   </div>
                   <p>
                     {item.duration_minutes != null && `${formatDuration(item.duration_minutes)}`}
-                    {item.capacity != null && ` • ${item.capacity} capacity`}
                     {item.lecturer_name && ` • ${item.lecturer_name}`}
                   </p>
                 </div>
-                <span className="ar-confirmed-badge">{item.status || "CONFIRMED"}</span>
+                <span className="ar-confirmed-badge">{STATUS_LABELS[item.display_status] || item.status}</span>
               </article>
             ))}
           </div>

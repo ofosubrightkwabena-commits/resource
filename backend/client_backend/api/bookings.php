@@ -9,55 +9,20 @@
         }
     }
 
+    /**
+     * Rep bookings. The rules live in backend/shared/booking_rules.php and are the
+     * same ones the admin portal uses:
+     *   - today only, from BOOKINGS_OPEN_AT; at most MAX_BOOKINGS_PER_DAY per rep; hall free in the timetables
+     *   - a period can be booked until BOOKING_CLOSES_AFTER_MINUTES after it starts
+     *   - "Start lecture" from START_OPENS_BEFORE_MINUTES before the start until the end
+     *   - not started OVERDUE_AFTER_MINUTES after the start: an admin may revoke it
+     * Stored statuses: booked, activated (started), revoked (by an admin), cancelled (by the rep).
+     */
     class Bookings{
-        private const ACTIVE = "('pending','confirmed')";
+        private const ACTIVE = "('booked','activated')";
 
-        /**
-         * Releases pending bookings that were not confirmed CONFIRM_LEAD_MINUTES
-         * before their period starts, and notifies the reps. Runs at the start of
-         * every booking request, so no cron job or MySQL event is needed.
-         */
-        public static function expireStale(): void {
-            $conn = db();
-            $today = today();
-            $cutoff = confirm_cutoff_time();
-
-            $conn->begin_transaction();
-            try {
-                $stmt = $conn->prepare(
-                    "SELECT b.id FROM bookings b JOIN periods p ON p.id = b.period_id
-                     WHERE b.status = 'pending'
-                       AND (b.booking_date < ? OR (b.booking_date = ? AND p.start_time < ?))
-                     FOR UPDATE"
-                );
-                $stmt->bind_param("sss", $today, $today, $cutoff);
-                $stmt->execute();
-                $ids = array_map('intval', array_column($stmt->get_result()->fetch_all(MYSQLI_ASSOC), 'id'));
-
-                if ($ids) {
-                    $in = implode(',', $ids); // integers only
-                    $conn->query(
-                        "INSERT INTO notifications (rep_id, booking_id, type, title, message)
-                         SELECT b.rep_id, b.id, 'booking_expired', 'Booking released',
-                                CONCAT('Your booking of ', h.hall_code, ' for ', p.label, ' (',
-                                       TIME_FORMAT(p.start_time, '%H:%i'), ') was not confirmed ',
-                                       '" . CONFIRM_LEAD_MINUTES . " minutes before the start, so the hall was released.')
-                         FROM bookings b
-                         JOIN halls h ON h.id = b.hall_id
-                         JOIN periods p ON p.id = b.period_id
-                         WHERE b.id IN ($in)"
-                    );
-                    $conn->query("UPDATE bookings SET status = 'expired' WHERE id IN ($in)");
-                }
-                $conn->commit();
-            } catch (Throwable $e) {
-                $conn->rollback();
-                throw $e;
-            }
-        }
-
-        // Books a free hall for one period today. Returns the new booking.
-        public static function create(int $repId, int $hallId, int $periodId, ?int $courseId, ?string $purpose): array {
+        // Books a free hall for one period today, for the course the rep typed. Returns the new booking.
+        public static function create(int $repId, int $hallId, int $periodId, string $courseCode, string $courseTitle, ?string $purpose): array {
             $conn = db();
             $today = today();
             $weekday = today_weekday();
@@ -67,11 +32,15 @@
                 throw new BookingError("There is no active semester, so halls can't be booked right now.", 409);
             }
 
+            if (now_time() < BOOKINGS_OPEN_AT . ':00') {
+                throw new BookingError("Bookings for today open at " . BOOKINGS_OPEN_AT . ".", 409);
+            }
+
             $period = self::period($periodId);
-            if ($period['start_time'] < confirm_cutoff_time()) {
+            if ($period['start_time'] < earliest_bookable_start()) {
                 throw new BookingError(
-                    "Too late to book {$period['label']}: halls must be booked and confirmed at least "
-                    . CONFIRM_LEAD_MINUTES . " minutes before the period starts."
+                    "Too late to book {$period['label']}: a period can be booked until "
+                    . BOOKING_CLOSES_AFTER_MINUTES . " minutes after it starts."
                 );
             }
 
@@ -83,15 +52,6 @@
             $stmt->execute();
             if ($stmt->get_result()->num_rows === 0) {
                 throw new BookingError("That hall has a scheduled lecture in {$period['label']} today, or doesn't exist.", 409);
-            }
-
-            if ($courseId !== null) {
-                $stmt = $conn->prepare("SELECT 1 FROM courses WHERE id = ?");
-                $stmt->bind_param("i", $courseId);
-                $stmt->execute();
-                if ($stmt->get_result()->num_rows === 0) {
-                    throw new BookingError("Unknown course.");
-                }
             }
 
             $conn->begin_transaction();
@@ -113,10 +73,10 @@
                 }
 
                 $stmt = $conn->prepare(
-                    "INSERT INTO bookings (rep_id, hall_id, period_id, booking_date, course_id, purpose)
-                     VALUES (?, ?, ?, ?, ?, ?)"
+                    "INSERT INTO bookings (rep_id, hall_id, period_id, booking_date, course_code, course_title, purpose)
+                     VALUES (?, ?, ?, ?, ?, ?, ?)"
                 );
-                $stmt->bind_param("iiisis", $repId, $hallId, $periodId, $today, $courseId, $purpose);
+                $stmt->bind_param("iiissss", $repId, $hallId, $periodId, $today, $courseCode, $courseTitle, $purpose);
                 try {
                     $stmt->execute();
                 } catch (mysqli_sql_exception $e) {
@@ -127,8 +87,11 @@
                 }
                 $bookingId = $conn->insert_id;
 
+                $opens = shift_time($period['start_time'], -START_OPENS_BEFORE_MINUTES);
+                $overdue = shift_time($period['start_time'], OVERDUE_AFTER_MINUTES);
                 self::notify($repId, $bookingId, 'booking_created', 'Booking created',
-                    "Confirm your booking by " . confirm_by($period['start_time']) . " or the hall will be released.");
+                    "Press Start lecture from {$opens} when your class begins. If it hasn't started by {$overdue}, "
+                    . "an administrator may release the hall.");
 
                 $conn->commit();
             } catch (Throwable $e) {
@@ -139,26 +102,38 @@
             return self::find($repId, $bookingId);
         }
 
-        // The rep confirms they will use the hall (the 45-minute sign-off).
-        public static function confirm(int $repId, int $bookingId): array {
+        // "Start lecture": the rep confirms the class is happening in the hall.
+        public static function start(int $repId, int $bookingId): array {
             $conn = db();
             $conn->begin_transaction();
             try {
                 $booking = self::lockOwn($repId, $bookingId);
-                if ($booking['status'] === 'confirmed') {
+                if ($booking['status'] === 'activated') {
                     $conn->commit();
-                    return self::find($repId, $bookingId);
+                    return self::find($repId, $bookingId); // already started
                 }
-                if ($booking['status'] !== 'pending') {
-                    throw new BookingError("This booking is {$booking['status']} and can't be confirmed.", 409);
+                if ($booking['status'] === 'revoked') {
+                    throw new BookingError("An administrator released this hall because the lecture hadn't started in time.", 409);
                 }
-                // expireStale() already ran, so a pending booking here is still in time.
-                $stmt = $conn->prepare("UPDATE bookings SET status = 'confirmed', confirmed_at = NOW() WHERE id = ?");
+                if ($booking['status'] !== 'booked') {
+                    throw new BookingError("This booking was {$booking['status']} and can't be started.", 409);
+                }
+                if (!booking_can_start($booking['status'], $booking['booking_date'], $booking['start_time'], $booking['end_time'])) {
+                    $t = booking_times($booking['booking_date'], $booking['start_time'], $booking['end_time']);
+                    throw new BookingError(
+                        campus_now() < $t['opens']
+                            ? "You can start this lecture from " . $t['opens']->format('H:i') . "."
+                            : "This period has already ended.",
+                        409
+                    );
+                }
+
+                $stmt = $conn->prepare("UPDATE bookings SET status = 'activated', activated_at = NOW() WHERE id = ? AND status = 'booked'");
                 $stmt->bind_param("i", $bookingId);
                 $stmt->execute();
 
-                self::notify($repId, $bookingId, 'booking_confirmed', 'Booking confirmed',
-                    "{$booking['hall_code']} is yours for {$booking['label']} today.");
+                self::notify($repId, $bookingId, 'booking_started', 'Lecture started',
+                    "{$booking['hall_code']} is in use for {$booking['label']} until " . substr($booking['end_time'], 0, 5) . ".");
                 $conn->commit();
             } catch (Throwable $e) {
                 $conn->rollback();
@@ -167,18 +142,21 @@
             return self::find($repId, $bookingId);
         }
 
-        // Cancels a booking that hasn't started yet; the slot becomes free again.
+        // Cancels a booking that hasn't been started; the slot becomes free again.
         public static function cancel(int $repId, int $bookingId): array {
             $conn = db();
             $conn->begin_transaction();
             try {
                 $booking = self::lockOwn($repId, $bookingId);
-                if (!in_array($booking['status'], ['pending', 'confirmed'], true)) {
+                if ($booking['status'] === 'activated') {
+                    throw new BookingError("This lecture has already started and can't be cancelled.", 409);
+                }
+                if ($booking['status'] !== 'booked') {
                     throw new BookingError("This booking is already {$booking['status']}.", 409);
                 }
-                if ($booking['booking_date'] < today()
-                    || ($booking['booking_date'] === today() && $booking['start_time'] <= now_time())) {
-                    throw new BookingError("This session has already started and can't be cancelled.", 409);
+                $t = booking_times($booking['booking_date'], $booking['start_time'], $booking['end_time']);
+                if (campus_now() >= $t['end']) {
+                    throw new BookingError("This period has already ended.", 409);
                 }
 
                 $stmt = $conn->prepare("UPDATE bookings SET status = 'cancelled', cancelled_at = NOW() WHERE id = ?");
@@ -208,12 +186,71 @@
             return self::find($repId, $bookingId);
         }
 
-        // The rep's bookings, newest first.
-        public static function listForRep(int $repId, int $limit = 50): array {
+        // The rep's bookings, newest first, each with its equipment requests.
+        public static function listForRep(int $repId, int $limit = 100): array {
             $stmt = db()->prepare(self::selectSql() . " WHERE b.rep_id = ? ORDER BY b.booking_date DESC, p.start_time DESC LIMIT ?");
             $stmt->bind_param("ii", $repId, $limit);
             $stmt->execute();
-            return array_map([self::class, 'shape'], $stmt->get_result()->fetch_all(MYSQLI_ASSOC));
+            $bookings = array_map([self::class, 'shape'], $stmt->get_result()->fetch_all(MYSQLI_ASSOC));
+
+            $requests = self::equipmentFor(array_column($bookings, 'id'));
+            foreach ($bookings as &$booking) {
+                $booking['equipment_requests'] = $requests[$booking['id']] ?? [];
+            }
+            unset($booking);
+            return $bookings;
+        }
+
+        // Equipment requests grouped by booking id.
+        private static function equipmentFor(array $bookingIds): array {
+            if (!$bookingIds) {
+                return [];
+            }
+            $marks = implode(',', array_fill(0, count($bookingIds), '?'));
+            $stmt = db()->prepare(
+                "SELECT r.id, r.booking_id, t.name AS type, r.quantity, r.status, r.notes, r.created_at
+                 FROM equipment_requests r JOIN equipment_types t ON t.id = r.type_id
+                 WHERE r.booking_id IN ($marks)
+                 ORDER BY r.created_at, r.id"
+            );
+            $stmt->bind_param(str_repeat('i', count($bookingIds)), ...$bookingIds);
+            $stmt->execute();
+            $grouped = [];
+            foreach ($stmt->get_result()->fetch_all(MYSQLI_ASSOC) as $r) {
+                $grouped[(int)$r['booking_id']][] = [
+                    "id"         => (int)$r['id'],
+                    "type"       => $r['type'],
+                    "quantity"   => (int)$r['quantity'],
+                    "status"     => $r['status'],     // pending | approved | rejected | fulfilled | returned
+                    "notes"      => $r['notes'],
+                    "created_at" => $r['created_at'],
+                ];
+            }
+            return $grouped;
+        }
+
+        // Withdraws an equipment request the admin hasn't handled yet (deletes it).
+        public static function withdrawEquipment(int $repId, int $requestId): void {
+            $stmt = db()->prepare(
+                "SELECT r.status FROM equipment_requests r JOIN bookings b ON b.id = r.booking_id
+                 WHERE r.id = ? AND b.rep_id = ?"
+            );
+            $stmt->bind_param("ii", $requestId, $repId);
+            $stmt->execute();
+            $row = $stmt->get_result()->fetch_assoc();
+            if (!$row) {
+                throw new BookingError("Equipment request not found.", 404);
+            }
+            if ($row['status'] !== 'pending') {
+                throw new BookingError("This request has already been {$row['status']} by an administrator, so it can't be withdrawn.", 409);
+            }
+            // status = 'pending' in WHERE: if an admin handles it at this moment, nothing is deleted.
+            $stmt = db()->prepare("DELETE FROM equipment_requests WHERE id = ? AND status = 'pending'");
+            $stmt->bind_param("i", $requestId);
+            $stmt->execute();
+            if ($stmt->affected_rows !== 1) {
+                throw new BookingError("This request was just handled by an administrator. Refresh the page.", 409);
+            }
         }
 
         public static function find(int $repId, int $bookingId): array {
@@ -267,7 +304,8 @@
         public static function requestEquipment(int $repId, int $bookingId, int $typeId, int $quantity, ?string $notes): array {
             $conn = db();
             $booking = self::find($repId, $bookingId);
-            if (!in_array($booking['status'], ['PENDING', 'CONFIRMED'], true) || $booking['booking_date'] !== today()) {
+            if (!in_array($booking['status'], ['BOOKED', 'ACTIVATED'], true) || $booking['booking_date'] !== today()
+                || in_array($booking['display_status'], ['completed', 'no_show'], true)) {
                 throw new BookingError("Equipment can only be requested for an active booking today.", 409);
             }
             if ($quantity < 1 || $quantity > 10) {
@@ -280,6 +318,16 @@
             $type = $stmt->get_result()->fetch_assoc();
             if (!$type) {
                 throw new BookingError("Unknown equipment type.");
+            }
+
+            // One open request per equipment type and booking: change the quantity by withdrawing and asking again.
+            $stmt = $conn->prepare(
+                "SELECT 1 FROM equipment_requests WHERE booking_id = ? AND type_id = ? AND status IN ('pending','approved')"
+            );
+            $stmt->bind_param("ii", $bookingId, $typeId);
+            $stmt->execute();
+            if ($stmt->get_result()->num_rows > 0) {
+                throw new BookingError("You already have an open request for a {$type['name']} for this booking.", 409);
             }
 
             $stmt = $conn->prepare("INSERT INTO equipment_requests (booking_id, type_id, quantity, notes) VALUES (?, ?, ?, ?)");
@@ -312,7 +360,7 @@
         // Locks one of the rep's bookings for update (call inside a transaction).
         private static function lockOwn(int $repId, int $bookingId): array {
             $stmt = db()->prepare(
-                "SELECT b.id, b.status, b.booking_date, p.label, p.start_time, h.hall_code
+                "SELECT b.id, b.status, b.booking_date, p.label, p.start_time, p.end_time, h.hall_code
                  FROM bookings b
                  JOIN periods p ON p.id = b.period_id
                  JOIN halls   h ON h.id = b.hall_id
@@ -335,39 +383,41 @@
         }
 
         private static function selectSql(): string {
-            return "SELECT b.id, b.booking_date, b.status, b.purpose, b.created_at, b.confirmed_at,
+            return "SELECT b.id, b.booking_date, b.status, b.purpose, b.created_at, b.activated_at,
                            h.id AS hall_id, h.hall_code, h.name AS hall_name, h.capacity,
                            p.id AS period_id, p.label AS period_label, p.start_time, p.end_time,
-                           c.course_code, c.course_title
+                           b.course_code, b.course_title
                     FROM bookings b
                     JOIN halls   h ON h.id = b.hall_id
-                    JOIN periods p ON p.id = b.period_id
-                    LEFT JOIN courses c ON c.id = b.course_id";
+                    JOIN periods p ON p.id = b.period_id";
         }
 
         private static function shape(array $row): array {
-            $start = substr($row['start_time'], 0, 5);
-            $end = substr($row['end_time'], 0, 5);
+            $t = booking_times($row['booking_date'], $row['start_time'], $row['end_time']);
             return [
                 "id"               => (int)$row['id'],
                 "booking_date"     => $row['booking_date'],
                 "status"           => strtoupper($row['status']),
+                // scheduled | pending_activation | overdue | no_show | in_session | completed | revoked | cancelled
+                "display_status"   => booking_display_status($row['status'], $row['booking_date'], $row['start_time'], $row['end_time']),
+                "can_start"        => booking_can_start($row['status'], $row['booking_date'], $row['start_time'], $row['end_time']),
+                "start_opens_at"   => $t['opens']->format('H:i'),
+                "overdue_at"       => $t['overdue']->format('H:i'),
                 "hall_id"          => (int)$row['hall_id'],
                 "hall_code"        => $row['hall_code'],
                 "hall_name"        => $row['hall_name'],
                 "capacity"         => (int)$row['capacity'],
                 "period_id"        => (int)$row['period_id'],
                 "period_label"     => $row['period_label'],
-                "start_time"       => $start,
-                "end_time"         => $end,
+                "start_time"       => substr($row['start_time'], 0, 5),
+                "end_time"         => substr($row['end_time'], 0, 5),
                 "duration_minutes" => (int)((strtotime($row['end_time']) - strtotime($row['start_time'])) / 60),
-                "confirm_by"       => $row['status'] === 'pending' ? confirm_by($row['start_time']) : null,
                 "course_code"      => $row['course_code'],
                 "course_title"     => $row['course_title'],
                 "lecturer_name"    => null, // not stored on bookings
                 "purpose"          => $row['purpose'],
                 "created_at"       => $row['created_at'],
-                "confirmed_at"     => $row['confirmed_at'],
+                "activated_at"     => $row['activated_at'],
             ];
         }
     }

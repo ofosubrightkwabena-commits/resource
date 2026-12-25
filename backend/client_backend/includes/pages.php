@@ -21,9 +21,10 @@
     Router::get('dashboard',           [BookingService::class, 'Dashboard']);
     Router::get('my-bookings',         [BookingService::class, 'MyBookings']);
     Router::post('book',               [BookingService::class, 'Book']);
-    Router::post('confirm-booking',    [BookingService::class, 'Confirm']);
+    Router::post('start-lecture',      [BookingService::class, 'StartLecture']);
     Router::post('cancel-booking',     [BookingService::class, 'Cancel']);
     Router::post('request-equipment',  [BookingService::class, 'RequestEquipment']);
+    Router::post('withdraw-equipment', [BookingService::class, 'WithdrawEquipment']);
 
     // Notifications
     Router::get('notifications',            [NotificationService::class, 'List']);

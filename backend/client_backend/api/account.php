@@ -1,6 +1,7 @@
 <?php
     require_once __DIR__ . '/../db_connect/config.php';
     require_once __DIR__ . '/login.php';
+    require_once __DIR__ . '/../includes/policy.php';
 
     // A field failed validation; the message is safe to show to the rep.
     class AccountError extends RuntimeException{
@@ -10,10 +11,8 @@
     }
 
     // Changes a rep may make to their own account. Name, email, student ID,
-    // school, programme and level are managed by the admin. Reps can't delete
-    // their account.
+    // department and cohort are managed by the admin. Reps can't delete their account.
     class Account{
-        public const MIN_PASSWORD_LENGTH = 8;
 
         // Saves the phone number (null or "" removes it). Returns the updated profile.
         public static function updatePhone(int $repId, ?string $phone): array {
@@ -34,11 +33,8 @@
             if (!$row || !password_verify($current, $row['password_hash'])) {
                 throw new AccountError("Your current password is incorrect.", 403);
             }
-            if (mb_strlen($new) < self::MIN_PASSWORD_LENGTH) {
-                throw new AccountError("The new password must be at least " . self::MIN_PASSWORD_LENGTH . " characters long.");
-            }
-            if (strlen($new) > 72) { // bcrypt ignores anything after 72 bytes
-                throw new AccountError("The new password must be at most 72 characters long.");
+            if (($problem = rep_password_problem($new)) !== null) { // backend/shared/accounts.php
+                throw new AccountError(str_replace("The password", "The new password", $problem));
             }
             if (password_verify($new, $row['password_hash'])) {
                 throw new AccountError("The new password must be different from the current one.");

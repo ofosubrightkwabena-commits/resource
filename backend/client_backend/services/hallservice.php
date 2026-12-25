@@ -7,19 +7,19 @@
     class HallService{
         // GET /free-halls?day=1..5  (defaults to today; weekends fall back to Monday)
         public static function FreeHalls(){
-            require_rep();
+            $repId = require_rep();
             $day = positive_int($_GET['day'] ?? null) ?? today_weekday();
             if ($day > 5) {
                 $day = 1;
             }
             try {
-                Bookings::expireStale();
-                send_json(["success" => true] + Halls::freeHalls($day));
+                send_json(["success" => true] + Halls::freeHalls($day, $repId));
             } catch (Throwable $e) {
                 error_log("Free halls request failed: " . $e);
                 send_json(["success" => false, "error" => "Something went wrong, please try again."], 500);
             }
         }
+
 
         // GET /equipment-types
         public static function EquipmentTypes(){

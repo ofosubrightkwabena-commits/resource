@@ -2,6 +2,7 @@
     require_once __DIR__ . '/../includes/json.php';
     require_once __DIR__ . '/../includes/session.php';
     require_once __DIR__ . '/../db_connect/config.php';
+    require_once __DIR__ . '/../includes/policy.php';
 
     class AuthenticateUser{
         // Hash used when the email is unknown, so a wrong email takes as long as a wrong password.
@@ -9,7 +10,8 @@
 
         public static function Authlogin(string $email, string $password){
             $conn = db();
-            $stmt = $conn->prepare("SELECT id, password_hash, onboarded_at FROM course_reps WHERE email = ? AND status = 'active'");
+            // Pending = added by an admin, never signed in. Suspended reps can't sign in.
+            $stmt = $conn->prepare("SELECT id, password_hash, onboarded_at FROM course_reps WHERE email = ? AND status IN ('pending','active')");
             $stmt->bind_param("s",$email);
             $stmt->execute();
             $row = $stmt->get_result()->fetch_assoc();
@@ -26,7 +28,11 @@
                 $update->execute();
             }
 
-            $update = $conn->prepare("UPDATE course_reps SET last_login_at = NOW() WHERE id = ?");
+            // The first sign-in moves the rep from Pending to Active (shown in the admin portal).
+            $update = $conn->prepare(
+                "UPDATE course_reps SET status = 'active', first_login_at = COALESCE(first_login_at, NOW()), last_login_at = NOW()
+                 WHERE id = ? AND status IN ('pending','active')"
+            );
             $update->bind_param("i", $row['id']);
             $update->execute();
 
@@ -43,12 +49,13 @@
 
         public static function profile(int $repId): array {
             $stmt = db()->prepare(
-                "SELECT id, student_id, full_name, email, phone, school, programme, level, onboarded_at
+                "SELECT id, student_id, full_name, email, phone, department_code, cohort_code, onboarded_at
                  FROM course_reps WHERE id = ?"
             );
             $stmt->bind_param("i", $repId);
             $stmt->execute();
-            return $stmt->get_result()->fetch_assoc();
+            $rep = $stmt->get_result()->fetch_assoc();
+            return $rep + academic_names($rep['department_code'], $rep['cohort_code']);
         }
     }
 ?>

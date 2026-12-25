@@ -4,11 +4,12 @@ import "../styles/notifications.css";
 
 const REFRESH_MS = 60_000;
 
-// How each notification type is shown. "approval" types appear under Approvals.
+// How each notification type is shown. "approval" types appear under Approvals
+// (a lecture the rep started: the booking is in use).
 const TYPE_INFO = {
-  booking_created:   { heading: "Reservation Pending",   eyebrow: "PENDING SLOT" },
-  booking_confirmed: { heading: "Reservation Confirmed", eyebrow: "CONFIRMED SLOT", approval: true },
-  booking_expired:   { heading: "Reservation Released",  eyebrow: "RELEASED SLOT", tone: "warning" },
+  booking_created:   { heading: "Reservation Booked",    eyebrow: "BOOKED SLOT" },
+  booking_started:   { heading: "Lecture Started",       eyebrow: "IN SESSION", approval: true },
+  booking_revoked:   { heading: "Reservation Revoked",   eyebrow: "REVOKED SLOT", tone: "warning" },
   booking_cancelled: { heading: "Reservation Cancelled", eyebrow: "CANCELLED SLOT", tone: "muted" },
   password_changed:  { heading: "Password Changed",      eyebrow: "ACCOUNT" },
 };
@@ -195,7 +196,7 @@ function Notifications() {
   function emptyMessage() {
     if (normalisedQuery) return `No notifications match “${query.trim()}”.`;
     if (tab === "unread") return "You're all caught up. No unread notifications.";
-    if (tab === "approvals") return "No confirmed reservations yet.";
+    if (tab === "approvals") return "No started lectures yet.";
     return "No notifications yet. Updates about your reservations will appear here.";
   }
 

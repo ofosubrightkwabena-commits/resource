@@ -1,5 +1,10 @@
-import { useState } from "react";
-import {authenticateAdmin,verifyAdminOTP,resendAdminOTP,} from "../services/adminAuth";
+import { useEffect, useState } from "react";
+import {
+  authenticateAdmin,
+  signupAdmin,
+  getAdminSession,
+  logoutAdmin,
+} from "../services/adminAuth";
 import "../admin_styles/AdminSignIn.css";
 
 function InstitutionIcon() {
@@ -44,15 +49,6 @@ function EyeIcon({ hidden }) {
   );
 }
 
-function ResendIcon() {
-  return (
-    <svg viewBox="0 0 24 24" aria-hidden="true">
-      <path d="M20 7v5h-5M4 17v-5h5" />
-      <path d="M5.5 9a7 7 0 0 1 11.8-2L20 12M4 12l2.7 5a7 7 0 0 0 11.8-2" />
-    </svg>
-  );
-}
-
 function ArrowIcon() {
   return (
     <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -67,6 +63,9 @@ function isInstitutionalEmail(value) {
   return /^[^\s@]+@wiuc-ghana\.edu\.gh$/i.test(value.trim());
 }
 
+// Keep in step with Auth::MIN_PASSWORD_LENGTH in admin_backend/services/adminservice.php.
+const MIN_PASSPHRASE_LENGTH = 12;
+
 function getErrorMessage(error) {
   if (error instanceof Error && error.message) {
     return error.message;
@@ -75,27 +74,91 @@ function getErrorMessage(error) {
   return "The request could not be completed. Please try again.";
 }
 
-function AdminSignIn() {
+// onAuthenticated(admin) is called after a successful verification, so the
+// main app can route to the dashboard once that route exists.
+// notice: an optional message to show on load (e.g. "Your session has expired").
+function AdminSignIn({ onAuthenticated, notice = "" }) {
   // Form values and authentication stage are managed locally.
+  // mode is "signin" for returning admins and "signup" for first-time admins.
+  const [mode, setMode] = useState("signin");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [otp, setOtp] = useState("");
-  const [challengeToken, setChallengeToken] = useState("");
-  const [isOTPStage, setIsOTPStage] = useState(false);
+  const [confirmPassword, setConfirmPassword] = useState("");
+  // First-time sign-up needs the one-time invite code from the system owner.
+  const [inviteCode, setInviteCode] = useState("");
   const [showPassword, setShowPassword] = useState(false);
 
   // Request and feedback states.
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [isResending, setIsResending] = useState(false);
-  const [errorMessage, setErrorMessage] = useState("");
+  const [errorMessage, setErrorMessage] = useState(notice);
   const [successMessage, setSuccessMessage] = useState("");
+
+  // "checking" while asking the server on load, then "signedIn" or "signedOut".
+  const [sessionStatus, setSessionStatus] = useState("checking");
+  const [signedInAdmin, setSignedInAdmin] = useState(null);
+
+  // On load: if this browser already has a valid admin session, skip the form.
+  useEffect(() => {
+    let cancelled = false;
+
+    getAdminSession()
+      .then((session) => {
+        if (cancelled) return;
+        if (session.authenticated) {
+          setSignedInAdmin(session.admin);
+          setSessionStatus("signedIn");
+          onAuthenticated?.(session.admin);
+        } else {
+          setSessionStatus("signedOut");
+          if (session.message) setErrorMessage(session.message);
+        }
+      })
+      .catch(() => {
+        // If the check fails, just show the sign-in form.
+        if (!cancelled) setSessionStatus("signedOut");
+      });
+
+    return () => {
+      cancelled = true;
+    };
+    // Run once on load only.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   function clearMessages() {
     setErrorMessage("");
     setSuccessMessage("");
   }
 
-  // Stage 1: submit the email and password to request an OTP.
+  const isSignup = mode === "signup";
+
+  async function handleSignOut() {
+    clearMessages();
+    setIsSubmitting(true);
+    try {
+      await logoutAdmin();
+    } catch {
+      // Even if the request fails, return to the form; the server session
+      // expires on its own.
+    }
+    setSignedInAdmin(null);
+    setSessionStatus("signedOut");
+    setMode("signin");
+    setSuccessMessage("You have been signed out.");
+    setIsSubmitting(false);
+  }
+
+  // Switch between "Sign in" and "Create account".
+  function switchMode(nextMode) {
+    clearMessages();
+    setMode(nextMode);
+    setPassword("");
+    setConfirmPassword("");
+    setInviteCode("");
+    setShowPassword(false);
+  }
+
+  // Submit the email and password (sign in, or first-time sign-up for allowlisted emails).
   async function handleLogin(event) {
     event.preventDefault();
     clearMessages();
@@ -114,118 +177,55 @@ function AdminSignIn() {
       return;
     }
 
+    if (isSignup) {
+      if (!inviteCode.trim()) {
+        setErrorMessage("Enter the invite code you were given.");
+        return;
+      }
+
+      if (password.length < MIN_PASSPHRASE_LENGTH) {
+        setErrorMessage(
+          `Your passphrase must be at least ${MIN_PASSPHRASE_LENGTH} characters long.`
+        );
+        return;
+      }
+
+      if (password !== confirmPassword) {
+        setErrorMessage("The two passphrases do not match.");
+        return;
+      }
+    }
+
     setIsSubmitting(true);
 
     try {
-      const result = await authenticateAdmin({
-        email: normalizedEmail,
-        password,
-      });
+      const credentials = { email: normalizedEmail, password };
+      const result = isSignup
+        ? await signupAdmin({ ...credentials, inviteCode: inviteCode.trim() })
+        : await authenticateAdmin(credentials);
 
-      if (!result?.challengeToken) {
-        throw new Error(
-          "The server did not provide a login verification reference. Please try again."
-        );
+      if (result?.authenticated !== true) {
+        throw new Error("The server did not confirm administrator authentication.");
       }
 
-      setChallengeToken(result.challengeToken);
-      setOtp("");
-      setIsOTPStage(true);
+      setPassword("");
+      setConfirmPassword("");
+      setInviteCode("");
+      setShowPassword(false);
       setSuccessMessage(
-        result.message || "A verification code has been sent to your registered email."
+        result.message || "Administrator authentication was successful."
       );
+
+      // The PHP backend has started the admin session (cookie) in this request.
+      // Navigation to the dashboard is left to the parent app.
+      setSignedInAdmin(result.admin);
+      setSessionStatus("signedIn");
+      onAuthenticated?.(result.admin);
     } catch (error) {
       setErrorMessage(getErrorMessage(error));
     } finally {
       setIsSubmitting(false);
     }
-  }
-
-  // Stage 2: submit only the OTP and its pending-login challenge token.
-  async function handleOTPVerification(event) {
-    event.preventDefault();
-    clearMessages();
-
-    if (!/^\d{6}$/.test(otp)) {
-      setErrorMessage("Enter the complete six-digit verification code.");
-      return;
-    }
-
-    if (!challengeToken) {
-      setErrorMessage(
-        "Your login verification attempt is no longer available. Please sign in again."
-      );
-      return;
-    }
-
-    setIsSubmitting(true);
-
-    try {
-      const result = await verifyAdminOTP({
-        otp,
-        challengeToken,
-      });
-
-      if (result?.authenticated === true) {
-        setSuccessMessage(
-          result.message || "Administrator authentication was successful."
-        );
-
-        // Navigation will be added after the actual dashboard route is confirmed.
-        // The PHP backend must establish the authenticated session in this request.
-      } else {
-        setErrorMessage(
-          result?.message || "The server did not confirm administrator authentication."
-        );
-      }
-    } catch (error) {
-      setErrorMessage(getErrorMessage(error));
-    } finally {
-      setIsSubmitting(false);
-    }
-  }
-
-  // Resend uses the pending-login reference, not the email or password.
-  async function handleResendCode() {
-    clearMessages();
-
-    if (!challengeToken) {
-      setErrorMessage(
-        "Your login verification attempt is no longer available. Please sign in again."
-      );
-      return;
-    }
-
-    setIsResending(true);
-
-    try {
-      const result = await resendAdminOTP({ challengeToken });
-
-      if (result?.success === true) {
-        setOtp("");
-        setSuccessMessage(
-          result.message || "A new verification code has been sent."
-        );
-      } else {
-        setErrorMessage(
-          result?.message || "The server could not resend the verification code."
-        );
-      }
-    } catch (error) {
-      setErrorMessage(getErrorMessage(error));
-    } finally {
-      setIsResending(false);
-    }
-  }
-
-  // Return to the credentials stage if the pending challenge expires or is invalid.
-  function handleBackToLogin() {
-    clearMessages();
-    setIsOTPStage(false);
-    setChallengeToken("");
-    setOtp("");
-    setPassword("");
-    setShowPassword(false);
   }
 
   return (
@@ -259,16 +259,48 @@ function AdminSignIn() {
           <div className="ar-admin-form-inner">
             <header className="ar-admin-form-heading">
               <h2>
-                {isOTPStage ? "Verify Your Identity" : "Administrative Sign In"}
+                {sessionStatus === "signedIn"
+                  ? "You're Signed In"
+                  : isSignup
+                    ? "Create Administrator Account"
+                    : "Administrative Sign In"}
               </h2>
               <p>
-                {isOTPStage
-                  ? "Enter the six-digit verification code sent to your registered institutional email."
-                  : "Access is strictly restricted to authorized system administrators."}
+                {sessionStatus === "checking"
+                  ? "Checking your session..."
+                  : sessionStatus === "signedIn"
+                    ? "Your administrator session is active."
+                    : isSignup
+                      ? "First-time setup for invited administrators. You need the invite code the system owner gave you."
+                      : "Access is strictly restricted to authorized system administrators."}
               </p>
             </header>
 
-            {!isOTPStage ? (
+            {sessionStatus === "signedIn" && (
+              <div className="ar-admin-form">
+                <div className="ar-admin-session-panel">
+                  <p className="ar-admin-session-label">Signed in as</p>
+                  <p className="ar-admin-session-email">{signedInAdmin?.email}</p>
+                </div>
+
+                {successMessage && (
+                  <p className="ar-admin-success" role="status">
+                    {successMessage}
+                  </p>
+                )}
+
+                <button
+                  className="ar-admin-submit-button"
+                  type="button"
+                  onClick={handleSignOut}
+                  disabled={isSubmitting}
+                >
+                  <span>{isSubmitting ? "Signing out..." : "Sign Out"}</span>
+                </button>
+              </div>
+            )}
+
+            {sessionStatus === "signedOut" && (
               <form className="ar-admin-form" onSubmit={handleLogin} noValidate>
                 <div className="ar-admin-field">
                   <label htmlFor="admin-email">Institutional Staff Email</label>
@@ -297,13 +329,46 @@ function AdminSignIn() {
                   </p>
                 </div>
 
+                {isSignup && (
+                  <div className="ar-admin-field">
+                    <label htmlFor="admin-invite">Invite Code</label>
+                    <div className="ar-admin-input-wrap">
+                      <span className="ar-admin-input-icon">
+                        <KeyIcon />
+                      </span>
+                      <input
+                        id="admin-invite"
+                        name="inviteCode"
+                        type="text"
+                        autoComplete="one-time-code"
+                        autoCapitalize="characters"
+                        spellCheck={false}
+                        placeholder="XXXX-XXXX-XXXX"
+                        value={inviteCode}
+                        onChange={(event) => {
+                          setInviteCode(event.target.value);
+                          clearMessages();
+                        }}
+                        required
+                        maxLength={64}
+                        aria-describedby="admin-invite-help"
+                      />
+                    </div>
+                    <p className="ar-admin-field-help" id="admin-invite-help">
+                      From the system owner. It works once and expires after 48 hours.
+                    </p>
+                  </div>
+                )}
+
                 <div className="ar-admin-field">
-                  <label htmlFor="admin-password">Administrative Passphrase</label>
+                  <label htmlFor="admin-password">
+                    {isSignup ? "Create Passphrase" : "Administrative Passphrase"}
+                  </label>
                   <div className="ar-admin-input-wrap">
                     <span className="ar-admin-input-icon">
                       <KeyIcon />
                     </span>
-                    <input id="admin-password" name="password" type={showPassword ? "text" : "password"} autoComplete="current-password" placeholder="Enter passphrase" value={password}
+                    <input id="admin-password" name="password" type={showPassword ? "text" : "password"} autoComplete={isSignup ? "new-password" : "current-password"} placeholder={isSignup ? `At least ${MIN_PASSPHRASE_LENGTH} characters` : "Enter passphrase"} value={password}
                       onChange={(event) => {
                         setPassword(event.target.value);
                         clearMessages();
@@ -323,90 +388,30 @@ function AdminSignIn() {
                   </div>
                 </div>
 
-                {errorMessage && (
-                  <p className="ar-admin-error" role="alert">
-                    {errorMessage}
-                  </p>
-                )}
-
-                {successMessage && (
-                  <p className="ar-admin-success" role="status">
-                    {successMessage}
-                  </p>
-                )}
-
-                <button
-                  className="ar-admin-submit-button"
-                  type="submit"
-                  disabled={isSubmitting || isResending}
-                >
-                  <span>
-                    {isSubmitting ? "Checking credentials..." : "Continue"}
-                  </span>
-                  {!isSubmitting && <ArrowIcon />}
-                </button>
-              </form>
-            ) : (
-              <form
-                className="ar-admin-form"
-                onSubmit={handleOTPVerification}
-                noValidate
-              >
-                <div className="ar-admin-otp-panel">
-                  <p className="ar-admin-otp-title">Secondary Factor Verification</p>
-                  <p className="ar-admin-otp-description">
-                    A verification code has been requested for the institutional
-                    email address you entered. The code is separate from your
-                    password.
-                  </p>
-
+                {isSignup && (
                   <div className="ar-admin-field">
-                    <label className="ar-admin-visually-hidden" htmlFor="admin-otp">
-                      Six-digit verification code
-                    </label>
-                    <input
-                      className="ar-admin-otp-input"
-                      id="admin-otp"
-                      name="otp"
-                      type="text"
-                      inputMode="numeric"
-                      autoComplete="one-time-code"
-                      pattern="[0-9]{6}"
-                      placeholder="Enter 6-digit OTP"
-                      value={otp}
-                      onChange={(event) => {
-                        const digitsOnly = event.target.value
-                          .replace(/\D/g, "")
-                          .slice(0, 6);
-                        setOtp(digitsOnly);
-                        clearMessages();
-                      }}
-                      maxLength={6}
-                      required
-                      autoFocus
-                    />
+                    <label htmlFor="admin-password-confirm">Confirm Passphrase</label>
+                    <div className="ar-admin-input-wrap">
+                      <span className="ar-admin-input-icon">
+                        <KeyIcon />
+                      </span>
+                      <input
+                        id="admin-password-confirm"
+                        name="confirmPassword"
+                        type={showPassword ? "text" : "password"}
+                        autoComplete="new-password"
+                        placeholder="Re-enter passphrase"
+                        value={confirmPassword}
+                        onChange={(event) => {
+                          setConfirmPassword(event.target.value);
+                          clearMessages();
+                        }}
+                        required
+                        maxLength={1024}
+                      />
+                    </div>
                   </div>
-
-                  <div className="ar-admin-otp-actions">
-                    <button
-                      type="button"
-                      className="ar-admin-resend-button"
-                      onClick={handleResendCode}
-                      disabled={isResending || isSubmitting}
-                    >
-                      <ResendIcon />
-                      {isResending ? "Sending..." : "Resend Code"}
-                    </button>
-                    <button
-                      type="button"
-                      className="ar-admin-back-button"
-                      onClick={handleBackToLogin}
-                      disabled={isResending || isSubmitting}
-                    >
-                      Back to sign in
-                    </button>
-                  </div>
-                </div>
+                )}
 
                 {errorMessage && (
                   <p className="ar-admin-error" role="alert">
@@ -423,13 +428,31 @@ function AdminSignIn() {
                 <button
                   className="ar-admin-submit-button"
                   type="submit"
-                  disabled={isSubmitting || isResending}
+                  disabled={isSubmitting}
                 >
                   <span>
-                    {isSubmitting ? "Verifying code..." : "Verify & Authenticate"}
+                    {isSubmitting
+                      ? isSignup
+                        ? "Creating account..."
+                        : "Signing in..."
+                      : isSignup
+                        ? "Create Account"
+                        : "Sign In"}
                   </span>
                   {!isSubmitting && <ArrowIcon />}
                 </button>
+
+                <p className="ar-admin-mode-switch">
+                  {isSignup ? "Already have an account?" : "New administrator?"}{" "}
+                  <button
+                    type="button"
+                    className="ar-admin-link-button"
+                    onClick={() => switchMode(isSignup ? "signin" : "signup")}
+                    disabled={isSubmitting}
+                  >
+                    {isSignup ? "Sign in" : "Create your account"}
+                  </button>
+                </p>
               </form>
             )}
           </div>

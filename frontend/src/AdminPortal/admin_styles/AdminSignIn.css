@@ -199,7 +199,6 @@
 
 .ar-admin-input-icon svg,
 .ar-admin-password-toggle svg,
-.ar-admin-resend-button svg,
 .ar-admin-submit-button svg {
   width: 18px;
   height: 18px;
@@ -250,108 +249,6 @@
 .ar-admin-password-toggle:hover {
   color: var(--ar-deep-navy);
   background: rgba(30, 45, 90, 0.06);
-}
-
-/* OTP stage */
-.ar-admin-otp-panel {
-  min-width: 0;
-  margin: -2px 0 0;
-  padding: 17px 16px;
-  border: 1px solid rgba(30, 45, 90, 0.12);
-  border-radius: 8px;
-  background: #f4f3f0;
-}
-
-.ar-admin-otp-title {
-  margin: 0 0 7px;
-  color: var(--ar-deep-navy);
-  font-size: 16px;
-  font-weight: 600;
-  line-height: 1.4;
-}
-
-.ar-admin-otp-description {
-  margin: 0 0 17px;
-  color: #62636b;
-  font-size: 12px;
-  line-height: 1.5;
-}
-
-.ar-admin-otp-input {
-  width: 100%;
-  min-width: 0;
-  height: 46px;
-  padding: 0 12px;
-  border: 1px solid #c6cbd7;
-  border-radius: 5px;
-  outline: 0;
-  color: var(--ar-deep-navy);
-  background: #fff;
-  font: 500 16px/1.2 "JetBrains Mono", monospace;
-  letter-spacing: 0.18em;
-  text-align: center;
-  transition: border-color 150ms ease, box-shadow 150ms ease;
-}
-
-.ar-admin-otp-input::placeholder {
-  color: #39476d;
-  font: 400 12px/1.2 "Inter", sans-serif;
-  letter-spacing: normal;
-  opacity: 0.75;
-}
-
-.ar-admin-otp-input:focus {
-  border-color: var(--ar-navy);
-  box-shadow: 0 0 0 3px rgba(30, 45, 90, 0.12);
-}
-
-.ar-admin-otp-actions {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  margin-top: 13px;
-}
-
-.ar-admin-resend-button,
-.ar-admin-back-button {
-  display: inline-flex;
-  min-height: 36px;
-  align-items: center;
-  justify-content: center;
-  gap: 7px;
-  padding: 7px 11px;
-  border: 1px solid transparent;
-  border-radius: 5px;
-  color: #4f515a;
-  background: #efeeeb;
-  cursor: pointer;
-  font: 400 12px/1.2 "Inter", sans-serif;
-  white-space: nowrap;
-}
-
-.ar-admin-resend-button svg {
-  width: 13px;
-  height: 13px;
-}
-
-.ar-admin-resend-button:hover:not(:disabled),
-.ar-admin-back-button:hover:not(:disabled) {
-  border-color: rgba(30, 45, 90, 0.16);
-  color: var(--ar-deep-navy);
-  background: #e9e8e5;
-}
-
-.ar-admin-resend-button:disabled,
-.ar-admin-back-button:disabled {
-  cursor: not-allowed;
-  opacity: 0.55;
-}
-
-.ar-admin-back-button {
-  border-color: rgba(30, 45, 90, 0.16);
-  color: var(--ar-deep-navy);
-  background: transparent;
 }
 
 .ar-admin-error,
@@ -500,22 +397,63 @@
   }
 }
 
-@media (max-width: 390px) {
-  .ar-admin-otp-actions {
-    align-items: stretch;
-    flex-direction: column;
-  }
-
-  .ar-admin-resend-button,
-  .ar-admin-back-button {
-    width: 100%;
-  }
-}
-
 @media (prefers-reduced-motion: reduce) {
   .ar-admin-signin *,
   .ar-admin-signin *::before,
   .ar-admin-signin *::after {
     transition-duration: 0.01ms !important;
   }
+}
+
+/* Sign in / create account switch */
+.ar-admin-mode-switch {
+  margin: -6px 0 0;
+  color: var(--ar-muted);
+  font-size: 13px;
+  line-height: 1.5;
+  text-align: center;
+}
+
+.ar-admin-link-button {
+  padding: 0;
+  border: 0;
+  color: var(--ar-navy);
+  background: transparent;
+  cursor: pointer;
+  font: 600 13px/1.5 "Inter", sans-serif;
+  text-decoration: underline;
+  text-decoration-color: rgba(196, 137, 58, 0.7);
+  text-underline-offset: 3px;
+}
+
+.ar-admin-link-button:hover:not(:disabled) {
+  color: var(--ar-deep-navy);
+  text-decoration-color: var(--ar-amber);
+}
+
+.ar-admin-link-button:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+/* Already signed in */
+.ar-admin-session-panel {
+  padding: 17px 16px;
+  border: 1px solid rgba(30, 45, 90, 0.12);
+  border-radius: 8px;
+  background: #f4f3f0;
+}
+
+.ar-admin-session-label {
+  margin: 0 0 4px;
+  color: #62636b;
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.ar-admin-session-email {
+  margin: 0;
+  color: var(--ar-deep-navy);
+  font: 500 15px/1.4 "JetBrains Mono", monospace;
+  word-break: break-all;
 }

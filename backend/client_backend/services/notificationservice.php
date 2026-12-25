@@ -9,7 +9,6 @@
         public static function List(){
             $repId = require_rep();
             try {
-                Bookings::expireStale(); // so "booking released" notices are up to date
                 $items = Notifications::listForRep($repId);
                 send_json([
                     "success"       => true,

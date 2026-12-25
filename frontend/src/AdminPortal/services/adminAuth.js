@@ -1,112 +1,64 @@
+import { sendRequest } from "./apiClient";
 
-const API_URL = "fuck off";
-
-async function sendRequest(action, payload = {}) {
-  let response;
-
-  try {
-    response = await fetch(API_URL, {
-      method: "POST",
-      credentials: "include",
-      headers: {
-        "Content-Type": "application/json",
-        Accept: "application/json",
-      },
-      body: JSON.stringify({
-        action,
-        ...payload,
-      }),
-    });
-  } catch {
-    throw new Error(
-      "Unable to connect to the server. Check your connection and try again."
-    );
+/**
+ * FIRST-TIME SIGN-UP:
+ * Needs an email on the approved administrator list and the one-time invite
+ * code the system owner generated for it (backend/admin_backend/bin/admins.php).
+ * On success the backend creates the account and starts the session.
+ */
+export async function signupAdmin({ email, password, inviteCode }) {
+  if (!email || !password || !inviteCode) {
+    throw new Error("Email, invite code and password are required.");
   }
 
-  let data;
+  const data = await sendRequest("admin.signup", {
+    email: email.trim(),
+    password,
+    invite_code: inviteCode.trim(),
+  });
 
-  try {
-    data = await response.json();
-  } catch {
-    throw new Error("The server returned an invalid response.");
-  }
-
-  if (!response.ok || data.success === false) {
-    throw new Error(
-      data.message || "The request could not be completed."
-    );
-  }
-
-  return data;
+  return {
+    success: true,
+    authenticated: data.authenticated === true,
+    message: data.message || "Your administrator account has been created.",
+    admin: data.admin || null,
+  };
 }
 
 /**
- * STEP 1:
- * Sends the admin's email and password.
- * The backend verifies the credentials and sends an OTP.
+ * SIGN-IN:
+ * Sends the admin's email and password. On success the backend starts the session.
  */
 export async function authenticateAdmin({ email, password }) {
   if (!email || !password) {
     throw new Error("Email and password are required.");
   }
 
-  const data = await sendRequest("admin.login", {email: email.trim(),password,});
-
-  if (!data.otp_required || !data.challenge_token) {
-    throw new Error("The server did not initiate OTP verification.");
-  }
+  const data = await sendRequest("admin.login", { email: email.trim(), password });
 
   return {
     success: true,
-    otpRequired: true,
-    challengeToken: data.challenge_token,
-    message: data.message || "A verification code has been sent to your email.",
-    expiresIn: data.expires_in,
-  };
-}
-
-/**
- * STEP 2:
- * Sends the OTP and temporary challenge reference.
- * The password is NOT sent again.
- */
-export async function verifyAdminOTP({ otp, challengeToken }) {
-  if (!/^\d{6}$/.test(otp || "")) {
-    throw new Error("Enter a valid six-digit verification code.");
-  }
-
-  if (!challengeToken) {
-    throw new Error("Your login verification session has expired. Please sign in again.");
-  }
-
-  const data = await sendRequest("admin.verify_otp", {
-    otp,
-    challenge_token: challengeToken,
-  });
-
-  return {
-    success: true,
-    authenticated: true,
-    message: data.message || "Admin verification successful.",
+    authenticated: data.authenticated === true,
+    message: data.message || "Administrator authentication was successful.",
     admin: data.admin || null,
   };
 }
 
 /**
- * Resends the OTP for the current login challenge.
+ * Asks whether this browser already has a signed-in admin session.
  */
-export async function resendAdminOTP({ challengeToken }) {
-  if (!challengeToken) {
-    throw new Error("Your login verification session has expired. Please sign in again.");
-  }
-
-  const data = await sendRequest("admin.resend_otp", {
-    challenge_token: challengeToken,
-  });
-
+export async function getAdminSession() {
+  const data = await sendRequest("admin.session");
   return {
-    success: true,
-    message: data.message || "A new verification code has been sent.",
-    expiresIn: data.expires_in,
+    authenticated: data.authenticated === true,
+    admin: data.admin || null,
+    message: data.message || "",
   };
+}
+
+/**
+ * Ends the admin session on the server.
+ */
+export async function logoutAdmin() {
+  return sendRequest("admin.logout");
 }

@@ -1,4 +1,6 @@
 <?php
+    require_once __DIR__ . '/json.php';
+
     class Router{
         public static array $routes = [];
 
@@ -21,6 +23,10 @@
         public static function dispatch(){
             $request_method = $_SERVER['REQUEST_METHOD'];
             $request_body = json_decode(file_get_contents('php://input'),true);
+
+            if(!is_array($request_body) || !isset($request_body['action']) || !is_string($request_body['action'])){
+                send_error("The request was not understood.", 400);
+            }
             $request_path = $request_body['action'];
 
             foreach(self::$routes as $route){
@@ -32,8 +38,7 @@
                 }
             }
 
-            http_response_code(404);
-            echo json_encode(["error" => "Undefined route"]);
+            send_error("Undefined route", 404);
         }
     }
 ?>

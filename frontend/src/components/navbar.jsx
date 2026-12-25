@@ -46,7 +46,7 @@ function NavBar({ rep, onRepChange }) {
   };
 
   const fullName = rep?.full_name ?? 'Unavailable';
-  const role = rep ? ['Course Rep', rep.school].filter(Boolean).join(' · ') : '';
+  const role = rep ? ['Course Rep', rep.department_short].filter(Boolean).join(' · ') : '';
   const signOutLabel = signOutState === 'busy' ? 'Signing out…' : signOutState === 'failed' ? 'Sign out failed' : 'Sign out';
 
   return (

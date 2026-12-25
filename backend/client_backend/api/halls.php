@@ -8,20 +8,28 @@
          * taken from hall_free_slots. For today, each period also says whether
          * it can still be booked:
          *   available  free and bookable now
-         *   booked     someone holds it today
-         *   closed     less than CONFIRM_LEAD_MINUTES before it starts
+         *   mine       booked by this rep today (booking_id is set)
+         *   booked     another rep holds it today
+         *   closed     too late to book (more than BOOKING_CLOSES_AFTER_MINUTES after it started)
+         *   not_open   bookings for today haven't opened yet (before BOOKINGS_OPEN_AT)
          * Other days are shown as "free" only: halls can't be pre-booked.
          */
-        public static function freeHalls(int $day): array {
+        public static function freeHalls(int $day, int $repId): array {
             $termId = current_term_id();
             $isToday = $day === today_weekday();
             $result = [
                 "day"        => $day,
+                "today"      => today_weekday(),
                 "is_today"   => $isToday,
                 "statistics" => [
                     "verified_halls"   => self::verifiedHallCount(),
                     "open_slots_today" => 0,
                 ],
+                "my_bookings_today"    => self::activeBookingsToday($repId),
+                "max_bookings_per_day" => MAX_BOOKINGS_PER_DAY,
+                "booking_closes_after_minutes" => BOOKING_CLOSES_AFTER_MINUTES,
+                "bookings_open_at"     => BOOKINGS_OPEN_AT,
+                "bookings_open"        => now_time() >= BOOKINGS_OPEN_AT . ':00',
                 "halls"      => [],
             ];
             if ($termId === null) {
@@ -42,7 +50,8 @@
             $rows = $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
 
             $booked = $isToday ? self::bookedToday() : [];
-            $cutoff = confirm_cutoff_time();
+            $earliest = earliest_bookable_start();
+            $open = $result["bookings_open"];
             $halls = [];
 
             foreach ($rows as $row) {
@@ -59,12 +68,15 @@
                     ];
                 }
 
+                $holder = $booked[$hallId . '-' . $row['period_id']] ?? null;
                 if (!$isToday) {
                     $status = "free";
-                } elseif (isset($booked[$hallId . '-' . $row['period_id']])) {
-                    $status = "booked";
-                } elseif ($row['start_time'] < $cutoff) {
+                } elseif ($holder !== null) {
+                    $status = $holder['rep_id'] === $repId ? "mine" : "booked";
+                } elseif ($row['start_time'] < $earliest) {
                     $status = "closed";
+                } elseif (!$open) {
+                    $status = "not_open";
                 } else {
                     $status = "available";
                     $result["statistics"]["open_slots_today"]++;
@@ -77,6 +89,7 @@
                     "end_time"   => substr($row['end_time'], 0, 5),
                     "status"     => $status,
                     "bookable"   => $status === "available",
+                    "booking_id" => $status === "mine" ? $holder['booking_id'] : null,
                 ];
             }
 
@@ -106,13 +119,14 @@
                    AND NOT EXISTS (
                        SELECT 1 FROM bookings b
                        WHERE b.hall_id = f.hall_id AND b.period_id = f.period_id
-                         AND b.booking_date = ? AND b.status IN ('pending','confirmed')
+                         AND b.booking_date = ? AND b.status IN ('booked','activated')
                    )"
             );
             $stmt->bind_param("iisss", $termId, $day, $now, $now, $date);
             $stmt->execute();
             return (int)$stmt->get_result()->fetch_assoc()['n'];
         }
+
 
         public static function equipmentTypes(): array {
             $rows = db()->query(
@@ -134,26 +148,37 @@
                 ->fetch_assoc()['n'];
         }
 
-        // Set of "hallId-periodId" held by an active booking today.
+        // "hallId-periodId" => [rep_id, booking_id] for every active booking today.
         private static function bookedToday(): array {
             $date = today();
             $stmt = db()->prepare(
-                "SELECT hall_id, period_id FROM bookings
-                 WHERE booking_date = ? AND status IN ('pending','confirmed')"
+                "SELECT id, rep_id, hall_id, period_id FROM bookings
+                 WHERE booking_date = ? AND status IN ('booked','activated')"
             );
             $stmt->bind_param("s", $date);
             $stmt->execute();
             $set = [];
             foreach ($stmt->get_result()->fetch_all(MYSQLI_ASSOC) as $b) {
-                $set[$b['hall_id'] . '-' . $b['period_id']] = true;
+                $set[$b['hall_id'] . '-' . $b['period_id']] = ["rep_id" => (int)$b['rep_id'], "booking_id" => (int)$b['id']];
             }
             return $set;
+        }
+
+        // The rep's bookings today that count towards the daily limit.
+        private static function activeBookingsToday(int $repId): int {
+            $date = today();
+            $stmt = db()->prepare(
+                "SELECT COUNT(*) AS n FROM bookings WHERE rep_id = ? AND booking_date = ? AND status IN ('booked','activated')"
+            );
+            $stmt->bind_param("is", $repId, $date);
+            $stmt->execute();
+            return (int)$stmt->get_result()->fetch_assoc()['n'];
         }
 
         private static function openSlotsToday(int $termId): int {
             $day = today_weekday();
             $date = today();
-            $cutoff = confirm_cutoff_time();
+            $earliest = earliest_bookable_start();
             $stmt = db()->prepare(
                 "SELECT COUNT(*) AS n
                  FROM hall_free_slots f
@@ -163,10 +188,10 @@
                    AND NOT EXISTS (
                        SELECT 1 FROM bookings b
                        WHERE b.hall_id = f.hall_id AND b.period_id = f.period_id
-                         AND b.booking_date = ? AND b.status IN ('pending','confirmed')
+                         AND b.booking_date = ? AND b.status IN ('booked','activated')
                    )"
             );
-            $stmt->bind_param("iiss", $termId, $day, $cutoff, $date);
+            $stmt->bind_param("iiss", $termId, $day, $earliest, $date);
             $stmt->execute();
             return (int)$stmt->get_result()->fetch_assoc()['n'];
         }

@@ -156,6 +156,11 @@
 .ar-progress-track span { display: block; width: 100%; height: 100%; border-radius: inherit; background: #ffbd69; }
 .ar-progress-caption { margin: 8px 0 0; color: #ffbd69; font: 500 9px "JetBrains Mono", monospace; }
 .ar-confirm-warning { color: #ffd9a8; }
+/* "Start lecture": amber commit action on the dark booking card (DESIGN.md primary action) */
+.ar-start-button { margin-top: 14px; color: #fff; background: #c4893a; }
+.ar-start-button:hover:not(:disabled) { background: #b0782f; }
+.ar-start-button:disabled { opacity: .65; cursor: wait; }
+.ar-start-button:focus-visible { outline: 2px solid #ffbd69; outline-offset: 2px; }
 
 .ar-alert {
   display: flex;
