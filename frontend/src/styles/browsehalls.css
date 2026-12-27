@@ -391,6 +391,18 @@
   font-size: 12px;
 }
 
+.bh-slot-tag {
+  display: inline-block;
+  margin-left: 8px;
+  padding: 2px 5px;
+  border-radius: 3px;
+  color: #855402;
+  background: rgba(196, 137, 58, 0.12);
+  font: 500 9px/1.2 "JetBrains Mono", monospace;
+  letter-spacing: 0.05em;
+  vertical-align: middle;
+}
+
 .bh-slot-chip {
   padding: 4px 8px;
   border-radius: 4px;

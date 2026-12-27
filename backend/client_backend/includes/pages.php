@@ -5,6 +5,7 @@
     require_once __DIR__ . '/../services/hallservice.php';
     require_once __DIR__ . '/../services/accountservice.php';
     require_once __DIR__ . '/../services/notificationservice.php';
+    require_once __DIR__ . '/../services/releaseservice.php';
 
     // Session
     Router::post('login',  [Auth::class, 'Authservice']);
@@ -29,6 +30,11 @@
     // Notifications
     Router::get('notifications',            [NotificationService::class, 'List']);
     Router::post('mark-notifications-read', [NotificationService::class, 'MarkRead']);
+
+    // Pass it on: give up a timetabled lecture that moved, and reclaim it
+    Router::get('my-releases',  [ReleaseService::class, 'MyReleases']);
+    Router::post('pass-on',     [ReleaseService::class, 'PassOn']);
+    Router::post('reclaim',     [ReleaseService::class, 'Reclaim']);
 
     Router::dispatch();
 ?>

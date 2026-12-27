@@ -65,7 +65,10 @@ function Slot({ period, limitReached, opensAt, onReserve }) {
           aria-label={`Reserve ${period.label}, ${time}`}
         >
           <span className="bh-slot-time">{time}</span>
-          <span className="bh-slot-label">{period.label}</span>
+          <span className="bh-slot-label">
+            {period.label}
+            {period.released && <span className="bh-slot-tag" title="A rep passed this lecture slot on">RELEASED</span>}
+          </span>
           <span className="bh-slot-chip">{look.label}</span>
         </button>
       </li>
@@ -75,7 +78,10 @@ function Slot({ period, limitReached, opensAt, onReserve }) {
   return (
     <li className={`bh-slot bh-slot--${look.tone}`}>
       <span className="bh-slot-time">{time}</span>
-      <span className="bh-slot-label">{period.label}</span>
+      <span className="bh-slot-label">
+        {period.label}
+        {period.released && <span className="bh-slot-tag" title="A rep passed this lecture slot on">RELEASED</span>}
+      </span>
       <span className="bh-slot-chip">{chip}</span>
     </li>
   );
@@ -296,6 +302,7 @@ function BrowseHalls() {
   }, [load, selectedDay]);
 
   function chooseDay(dayNumber) {
+    if (dayNumber === selectedDay) return; // already showing it (setting "loading" would never clear)
     setSelectedDay(dayNumber);
     setStatus("loading");
   }

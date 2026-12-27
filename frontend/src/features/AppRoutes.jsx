@@ -4,6 +4,7 @@ import Dashboard from "./Dashboard";
 import BrowseHalls from "./BrowseHalls";
 import Notifications from "./Notifications";
 import MyBookings from "./MyBookings";
+import PassItOn from "./PassItOn";
 import NavBar from "../components/navbar";
 import { apiRequest } from "../services/api";
 
@@ -15,6 +16,7 @@ function AppRoutes() {
         <Route path="/dashboard" element={<Dashboard />} />
         <Route path="/browse-halls" element={<BrowseHalls/>}/>
         <Route path="/bookings" element={<MyBookings />} />
+        <Route path="/pass-it-on" element={<PassItOn />} />
         <Route path="/notifications" element={<Notifications />} />
         <Route path="*" element={<Navigate to="/dashboard" replace />} />
     </Routes>

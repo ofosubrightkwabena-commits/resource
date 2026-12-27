@@ -50,6 +50,7 @@
             $rows = $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
 
             $booked = $isToday ? self::bookedToday() : [];
+            $released = self::releasedOn($termId, $day);
             $earliest = earliest_bookable_start();
             $open = $result["bookings_open"];
             $halls = [];
@@ -90,6 +91,8 @@
                     "status"     => $status,
                     "bookable"   => $status === "available",
                     "booking_id" => $status === "mine" ? $holder['booking_id'] : null,
+                    // free because a rep passed their lecture on ("Pass it on")
+                    "released"   => isset($released[$hallId . '-' . $row['period_id']]),
                 ];
             }
 
@@ -160,6 +163,26 @@
             $set = [];
             foreach ($stmt->get_result()->fetch_all(MYSQLI_ASSOC) as $b) {
                 $set[$b['hall_id'] . '-' . $b['period_id']] = ["rep_id" => (int)$b['rep_id'], "booking_id" => (int)$b['id']];
+            }
+            return $set;
+        }
+
+        // "hallId-periodId" freed on this weekday by a passed-on lecture.
+        private static function releasedOn(int $termId, int $day): array {
+            $stmt = db()->prepare(
+                "SELECT DISTINCT e.hall_id, p.id AS period_id
+                 FROM lecture_releases r
+                 JOIN timetable_entries e ON e.id = r.entry_id AND e.hall_id IS NOT NULL
+                 JOIN timetable_uploads u ON u.id = e.upload_id
+                      AND u.term_id = ? AND u.is_current = 1 AND u.status = 'verified'
+                 JOIN periods p ON p.is_active = 1 AND e.start_time < p.end_time AND e.end_time > p.start_time
+                 WHERE e.day_of_week = ?"
+            );
+            $stmt->bind_param("ii", $termId, $day);
+            $stmt->execute();
+            $set = [];
+            foreach ($stmt->get_result()->fetch_all(MYSQLI_ASSOC) as $r) {
+                $set[$r['hall_id'] . '-' . $r['period_id']] = true;
             }
             return $set;
         }

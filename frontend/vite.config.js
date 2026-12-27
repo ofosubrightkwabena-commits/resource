@@ -23,6 +23,7 @@ function pagesHtmlFallback() {
           '/dashboard',
           '/browse-halls',
           '/bookings',
+          '/pass-it-on',
           '/notifications'
         ];
 

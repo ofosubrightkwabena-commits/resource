@@ -13,3 +13,8 @@ backend/setup/client.backend.conf
 
 # Kept local only (admin portal site)
 backend/setup/admin.backend.conf
+
+# Environment files (secrets) in any folder; .env.example templates can be committed
+.env
+.env.*
+!.env.example
