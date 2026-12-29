@@ -78,6 +78,31 @@ export function revokeBooking(id) {
   return sendRequest("bookings.revoke", { id });
 }
 
+// Semesters: name, start and end date, and which one is current.
+export function listTerms() {
+  return sendRequest("terms.list");
+}
+
+function termPayload(term) {
+  return { name: term.name, start_date: term.startDate, end_date: term.endDate };
+}
+
+export function createTerm(term) {
+  return sendRequest("terms.create", termPayload(term));
+}
+
+export function updateTerm(id, term) {
+  return sendRequest("terms.update", { id, ...termPayload(term) });
+}
+
+export function setCurrentTerm(id) {
+  return sendRequest("terms.set_current", { id });
+}
+
+export function deleteTerm(id) {
+  return sendRequest("terms.delete", { id });
+}
+
 // One page of past bookings. outcome: all | completed | no_show | revoked | cancelled.
 export function getBookingHistory({ from = "", to = "", outcome = "all", search = "", page = 1 }) {
   return sendRequest("bookings.history", { from, to, outcome, search, page });

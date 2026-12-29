@@ -3,6 +3,7 @@
     require_once __DIR__ . '/../api/reps.php';
     require_once __DIR__ . '/../api/profile.php';
     require_once __DIR__ . '/../api/bookings.php';
+    require_once __DIR__ . '/../api/terms.php';
     require_once __DIR__ . '/../../shared/accounts.php';
 
     // Dashboard actions. Every method starts with require_admin(), so only a
@@ -125,6 +126,51 @@
             $search = $request_body['search'] ?? '';
             $search = is_string($search) ? mb_substr(trim($search),0,100) : '';
             Bookings::History($from,$to,$outcome,$search,(int)($request_body['page'] ?? 1));
+        }
+
+        // ---------- Semesters ----------
+        public static function TermsListService(array $request_body){
+            require_admin();
+            Terms::ListTerms();
+        }
+
+        public static function TermsCreateService(array $request_body){
+            require_admin();
+            [$name, $start, $end] = self::termInput($request_body);
+            Terms::Create($name, $start, $end);
+        }
+
+        public static function TermsUpdateService(array $request_body){
+            require_admin();
+            [$name, $start, $end] = self::termInput($request_body);
+            Terms::Update(self::id($request_body), $name, $start, $end);
+        }
+
+        public static function TermsSetCurrentService(array $request_body){
+            require_admin();
+            Terms::SetCurrent(self::id($request_body));
+        }
+
+        public static function TermsDeleteService(array $request_body){
+            require_admin();
+            Terms::Delete(self::id($request_body));
+        }
+
+        // Semester form: name, start date, end date (YYYY-MM-DD).
+        private static function termInput(array $body): array{
+            $name = self::text($body,'name',60,"Semester name");
+            if(mb_strlen($name) < 3){
+                send_error("Enter the semester's name, e.g. 2026/2027 Semester 2.", 422);
+            }
+            $start = self::date($body,'start_date');
+            $end = self::date($body,'end_date');
+            if(!$start || !$end){
+                send_error("Enter a valid start date and end date.", 422);
+            }
+            if($end <= $start){
+                send_error("The end date must be after the start date.", 422);
+            }
+            return [$name, $start, $end];
         }
 
         // A YYYY-MM-DD date, or null when missing/invalid.

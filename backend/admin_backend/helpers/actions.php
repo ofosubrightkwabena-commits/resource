@@ -23,6 +23,11 @@
     Router::post('timetable.today',[Portal::class,'TimetableTodayService']);
     Router::post('bookings.revoke',[Portal::class,'BookingsRevokeService']);
     Router::post('bookings.history',[Portal::class,'BookingsHistoryService']);
+    Router::post('terms.list',[Portal::class,'TermsListService']);
+    Router::post('terms.create',[Portal::class,'TermsCreateService']);
+    Router::post('terms.update',[Portal::class,'TermsUpdateService']);
+    Router::post('terms.set_current',[Portal::class,'TermsSetCurrentService']);
+    Router::post('terms.delete',[Portal::class,'TermsDeleteService']);
 
     Router::dispatch();
 ?>

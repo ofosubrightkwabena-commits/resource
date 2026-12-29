@@ -6,6 +6,7 @@ import OverviewPage from "./dashboard/OverviewPage";
 import UserManagementPage from "./dashboard/UserManagementPage";
 import TimetablePage from "./dashboard/TimetablePage";
 import HistoryPage from "./dashboard/HistoryPage";
+import SemestersPage from "./dashboard/SemestersPage";
 import ProfileDrawer from "./dashboard/ProfileDrawer";
 import "../admin_styles/AdminDashboard.css";
 
@@ -16,6 +17,7 @@ const PAGES = [
   { id: "timetable", label: "Timetable", icon: "calendar_month" },
   { id: "history", label: "Booking History", icon: "history" },
   { id: "users", label: "User Management", icon: "group" },
+  { id: "semesters", label: "Semesters", icon: "date_range" },
 ];
 
 const INSTITUTION = "Wisconsin International University College";
@@ -178,6 +180,7 @@ function AdminDashboard({ admin, onSignedOut }) {
           {activeId === "users" && (
             <UserManagementPage options={options} onApiError={handleApiError} />
           )}
+          {activeId === "semesters" && <SemestersPage onApiError={handleApiError} />}
         </main>
       </div>
 

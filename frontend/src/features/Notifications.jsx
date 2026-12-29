@@ -12,6 +12,8 @@ const TYPE_INFO = {
   booking_revoked:   { heading: "Reservation Revoked",   eyebrow: "REVOKED SLOT", tone: "warning" },
   booking_cancelled: { heading: "Reservation Cancelled", eyebrow: "CANCELLED SLOT", tone: "muted" },
   password_changed:  { heading: "Password Changed",      eyebrow: "ACCOUNT" },
+  password_reset:    { heading: "Password Reset by Admin", eyebrow: "ACCOUNT", tone: "warning" },
+  account_reinstated: { heading: "Access Restored",      eyebrow: "ACCOUNT" },
 };
 
 const TABS = [

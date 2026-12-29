@@ -119,6 +119,8 @@
                 $stmt->execute();
                 $stmt->close();
                 $message = "{$rep['full_name']}'s details and password have been updated. Give them the new password.";
+                self::notifyRep($id, 'password_reset', 'Password reset',
+                    "An administrator set a new password for your account. If you didn't ask for this, contact the admin.");
             }
             send_json(["success" => true, "message" => $message, "rep" => self::present(self::find($id))]);
         }
@@ -148,6 +150,8 @@
             $stmt->bind_param("i",$id);
             $stmt->execute();
             $stmt->close();
+            self::notifyRep($id, 'account_reinstated', 'Access restored',
+                "An administrator restored your booking access. You can book lecture halls again.");
             send_json(["success" => true, "message" => "{$rep['full_name']}'s booking access has been reinstated."]);
         }
 
@@ -161,6 +165,14 @@
             $stmt->execute();
             $stmt->close();
             send_json(["success" => true, "message" => "{$rep['full_name']}'s account has been deleted."]);
+        }
+
+        // A notice in the rep's Notifications page.
+        private static function notifyRep(int $repId, string $type, string $title, string $message){
+            $stmt = db()->prepare("INSERT INTO notifications (rep_id, type, title, message) VALUES (?, ?, ?, ?)");
+            $stmt->bind_param("isss",$repId,$type,$title,$message);
+            $stmt->execute();
+            $stmt->close();
         }
 
         public static function counts(): array{
