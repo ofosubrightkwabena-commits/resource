@@ -1,4 +1,6 @@
 <?php
+    require_once __DIR__ . '/../../shared/halls.php';
+    require_once __DIR__ . '/../../shared/timetable_files.php';
     require_once __DIR__ . '/../db/config.php';
     require_once __DIR__ . '/../helpers/json.php';
     require_once __DIR__ . '/../../shared/booking_rules.php';
@@ -26,10 +28,11 @@
             $stmt = db()->prepare(
                 "SELECT b.id, b.booking_date, p.start_time, p.end_time, b.course_code, b.course_title, b.purpose,
                         b.status, b.activated_at,
-                        h.id AS hall_id, h.name AS hall_name, h.hall_code, h.capacity,
+                        h.id AS hall_id, h.name AS hall_name, bl.name AS block_name,
                         r.full_name AS rep_name, r.department_code, r.cohort_code
                  FROM bookings b
                  JOIN halls h ON h.id = b.hall_id
+                 JOIN blocks bl ON bl.id = h.block_id
                  JOIN periods p ON p.id = b.period_id
                  JOIN course_reps r ON r.id = b.rep_id
                  WHERE b.booking_date = ? AND b.status IN ('booked','activated')
@@ -58,15 +61,14 @@
                     $halls[$hallId] = [
                         "id" => $hallId,
                         "name" => $row['hall_name'],
-                        "code" => $row['hall_code'],
-                        "capacity" => (int)$row['capacity'],
+                        "block" => $row['block_name'],
                         "bookings" => []
                     ];
                 }
                 $halls[$hallId]['bookings'][] = $booking;
             }
 
-            $activeHalls = (int)db()->query("SELECT COUNT(*) AS n FROM halls WHERE is_active = 1")->fetch_assoc()['n'];
+            $activeHalls = (int)db()->query("SELECT COUNT(*) AS n FROM halls h JOIN blocks bl ON bl.id = h.block_id WHERE ".HALL_IS_OPEN_SQL)->fetch_assoc()['n'];
 
             send_json([
                 "success" => true,
@@ -89,9 +91,10 @@
             $now = new DateTimeImmutable('now',$tz);
             $stmt = db()->prepare(
                 "SELECT b.id, b.rep_id, b.booking_date, p.start_time, p.end_time, p.label, b.status, b.activated_at,
-                        b.course_code, h.name AS hall_name, h.hall_code
+                        b.course_code, h.name AS hall_name, bl.name AS block_name
                  FROM bookings b
                  JOIN halls h ON h.id = b.hall_id
+                 JOIN blocks bl ON bl.id = h.block_id
                  JOIN periods p ON p.id = b.period_id
                  WHERE b.id = ?"
             );
@@ -135,7 +138,7 @@
                 $stmt->execute();
                 $stmt->close();
 
-                $message = "An administrator released {$row['hall_code']} for {$row['label']} (".substr($row['start_time'],0,5)
+                $message = "An administrator released {$row['hall_name']} ({$row['block_name']}) for {$row['label']} (".substr($row['start_time'],0,5)
                     .") because the lecture had not been started ".OVERDUE_AFTER_MINUTES." minutes after its start time.";
                 $repId = (int)$row['rep_id'];
                 $stmt = $conn->prepare("INSERT INTO notifications (rep_id, booking_id, type, title, message) VALUES (?, ?, 'booking_revoked', 'Booking revoked', ?)");
@@ -178,12 +181,12 @@
             }
             if($search !== ''){
                 $like = '%'.str_replace(['\\','%','_'],['\\\\','\\%','\\_'],$search).'%';
-                $where[] = "(h.name LIKE ? OR h.hall_code LIKE ? OR b.course_code LIKE ? OR b.course_title LIKE ? OR r.full_name LIKE ?)";
+                $where[] = "(h.name LIKE ? OR bl.name LIKE ? OR b.course_code LIKE ? OR b.course_title LIKE ? OR r.full_name LIKE ?)";
                 $types .= "sssss";
                 array_push($params,$like,$like,$like,$like,$like);
             }
             $whereSql = implode(" AND ",$where);
-            $joins = "FROM bookings b JOIN halls h ON h.id = b.hall_id JOIN periods p ON p.id = b.period_id
+            $joins = "FROM bookings b JOIN halls h ON h.id = b.hall_id JOIN blocks bl ON bl.id = h.block_id JOIN periods p ON p.id = b.period_id
                       JOIN course_reps r ON r.id = b.rep_id";
 
             $stmt = db()->prepare("SELECT COUNT(*) AS n $joins WHERE $whereSql");
@@ -200,7 +203,7 @@
             $stmt = db()->prepare(
                 "SELECT b.id, b.booking_date, p.start_time, p.end_time, b.course_code, b.course_title, b.purpose,
                         b.status, b.activated_at, b.revoked_at,
-                        h.name AS hall_name, h.hall_code, h.capacity,
+                        h.name AS hall_name, bl.name AS block_name,
                         r.full_name AS rep_name, r.department_code, r.cohort_code,
                         a.full_name AS revoked_by_name, a.admin_email AS revoked_by_email
                  $joins LEFT JOIN admins a ON a.id = b.revoked_by
@@ -276,6 +279,7 @@
          * day, on the first admin request after the day changes, in small batches.
          */
         public static function cleanupIfDue(){
+            timetable_files_cleanup_if_due(); // old timetable screenshots, also once a day
             $conn = db();
             $job = 'bookings_cleanup';
             $stmt = $conn->prepare("SELECT last_run_at > UTC_TIMESTAMP() - INTERVAL 1 DAY AS recent FROM app_jobs WHERE name = ?");
@@ -327,7 +331,7 @@
                     $start->modify("+{$b['after']} minutes")->format('H:i')
                 ],
                 "activated_at" => self::utcToCampus($row['activated_at']),
-                "hall" => ["name" => $row['hall_name'], "code" => $row['hall_code'], "capacity" => (int)$row['capacity']],
+                "hall" => ["name" => $row['hall_name'], "block" => $row['block_name']],
                 "rep" => ["name" => $row['rep_name'], "department_code" => $row['department_code'], "cohort_code" => $row['cohort_code']],
             ];
         }

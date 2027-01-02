@@ -19,7 +19,7 @@ function UApp(){
         apiRequest('me')
             .then(({ rep }) => {
                 if(!cancelled){
-                    window.location.replace(rep.onboarded_at ? '/dashboard' : '/public/onboard.html');
+                    window.location.replace(rep.needs_timetable ? '/public/onboard.html' : '/dashboard');
                 }
             })
             .catch(() => { /* not signed in: stay on this page */ });

@@ -25,7 +25,7 @@
 
         // GET /me  (name and role for the sidebar)
         public static function Me(){
-            $repId = require_rep();
+            $repId = require_rep(onboardingAllowed: true);
             send_json(["success" => true, "rep" => AuthenticateUser::profile($repId)]);
         }
     }

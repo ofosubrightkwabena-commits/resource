@@ -7,12 +7,13 @@
             $stmt = db()->prepare(
                 "SELECT n.id, n.type, n.title, n.message, n.is_read, n.created_at,
                         b.id AS booking_id, b.booking_date, b.status AS booking_status,
-                        h.hall_code, h.name AS hall_name,
+                        h.name AS hall_name, bl.name AS block_name,
                         p.start_time, p.end_time,
                         b.course_code, b.course_title
                  FROM notifications n
                  LEFT JOIN bookings b ON b.id = n.booking_id AND b.rep_id = n.rep_id
                  LEFT JOIN halls    h ON h.id = b.hall_id
+                 LEFT JOIN blocks   bl ON bl.id = h.block_id
                  LEFT JOIN periods  p ON p.id = b.period_id
                  WHERE n.rep_id = ?
                  ORDER BY n.created_at DESC, n.id DESC
@@ -30,8 +31,8 @@
                         "day_name"     => date('l', strtotime($row['booking_date'])),
                         "start_time"   => substr($row['start_time'], 0, 5),
                         "end_time"     => substr($row['end_time'], 0, 5),
-                        "hall_code"    => $row['hall_code'],
                         "hall_name"    => $row['hall_name'],
+                        "block_name"   => $row['block_name'],
                         "course_code"  => $row['course_code'],
                         "course_title" => $row['course_title'],
                         "status"       => strtoupper($row['booking_status']),

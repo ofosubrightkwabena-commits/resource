@@ -99,6 +99,20 @@ export function setCurrentTerm(id) {
   return sendRequest("terms.set_current", { id });
 }
 
+// "Calculate free halls" for the current semester (Overview page).
+export function calculateFreeHalls() {
+  return sendRequest("freehalls.calculate");
+}
+
+// "Import school timetable" (Overview page): read the FET page (its text), then save it.
+export function previewSchoolTimetable(html, name) {
+  return sendRequest("school.preview", { html, name });
+}
+
+export function saveSchoolTimetable(uploadId) {
+  return sendRequest("school.save", { upload_id: uploadId });
+}
+
 export function deleteTerm(id) {
   return sendRequest("terms.delete", { id });
 }
@@ -106,4 +120,56 @@ export function deleteTerm(id) {
 // One page of past bookings. outcome: all | completed | no_show | revoked | cancelled.
 export function getBookingHistory({ from = "", to = "", outcome = "all", search = "", page = 1 }) {
   return sendRequest("bookings.history", { from, to, outcome, search, page });
+}
+
+// Halls page: blocks, floors, halls, timetable halls not found, clashes. Every change
+// returns the whole updated state plus a message.
+export function listHalls() {
+  return sendRequest("halls.list");
+}
+
+function placePayload(place) {
+  return { name: place.name, is_restricted: Boolean(place.isRestricted), note: place.note || "" };
+}
+
+export function createBlock(block) {
+  return sendRequest("blocks.create", placePayload(block));
+}
+
+export function updateBlock(id, block) {
+  return sendRequest("blocks.update", { id, ...placePayload(block) });
+}
+
+export function deleteBlock(id) {
+  return sendRequest("blocks.delete", { id });
+}
+
+// floorId: one of the block's floors, or null for no floor.
+export function createHall(hall) {
+  return sendRequest("halls.create", { block_id: hall.blockId, floor_id: hall.floorId ?? null, ...placePayload(hall) });
+}
+
+export function updateHall(id, hall) {
+  return sendRequest("halls.update", { id, block_id: hall.blockId, floor_id: hall.floorId ?? null, ...placePayload(hall) });
+}
+
+export function createFloor(floor) {
+  return sendRequest("floors.create", { block_id: floor.blockId, ...placePayload(floor) });
+}
+
+export function updateFloor(id, floor) {
+  return sendRequest("floors.update", { id, ...placePayload(floor) });
+}
+
+export function deleteFloor(id) {
+  return sendRequest("floors.delete", { id });
+}
+
+export function deleteHall(id) {
+  return sendRequest("halls.delete", { id });
+}
+
+// A spelling found on timetables (block_key, hall_key) means this hall.
+export function linkUnmatchedHall({ blockKey, hallKey, hallId }) {
+  return sendRequest("halls.link", { block_key: blockKey, hall_key: hallKey, hall_id: hallId });
 }

@@ -4,6 +4,8 @@
     require_once __DIR__ . '/../api/profile.php';
     require_once __DIR__ . '/../api/bookings.php';
     require_once __DIR__ . '/../api/terms.php';
+    require_once __DIR__ . '/../api/halls.php';
+    require_once __DIR__ . '/../api/school.php';
     require_once __DIR__ . '/../../shared/accounts.php';
 
     // Dashboard actions. Every method starts with require_admin(), so only a
@@ -151,9 +153,105 @@
             Terms::SetCurrent(self::id($request_body));
         }
 
+        public static function FreeHallsCalculateService(array $request_body){
+            require_admin();
+            Terms::CalculateFreeHalls();
+        }
+
+        // "Import school timetable" (Overview page): read the file, then save it.
+        public static function SchoolPreviewService(array $request_body){
+            $admin = require_admin();
+            $html = $request_body['html'] ?? null;
+            if(!is_string($html) || trim($html) === ''){
+                send_error("Choose the school's timetable file (.html) to import.", 422);
+            }
+            $name = is_string($request_body['name'] ?? null) ? $request_body['name'] : '';
+            School::Preview($admin, $html, $name);
+        }
+
+        public static function SchoolSaveService(array $request_body){
+            $admin = require_admin();
+            School::Save($admin, self::id($request_body, 'upload_id'));
+        }
+
         public static function TermsDeleteService(array $request_body){
             require_admin();
             Terms::Delete(self::id($request_body));
+        }
+
+        // Halls page: blocks and halls with their Restricted switches.
+        public static function HallsListService(array $request_body){
+            require_admin();
+            Places::ListAll();
+        }
+
+        public static function BlocksCreateService(array $request_body){
+            require_admin();
+            [$name, $restricted, $note] = self::placeInput($request_body, "Block name");
+            Places::CreateBlock($name, $restricted, $note);
+        }
+
+        public static function BlocksUpdateService(array $request_body){
+            require_admin();
+            [$name, $restricted, $note] = self::placeInput($request_body, "Block name");
+            Places::UpdateBlock(self::id($request_body), $name, $restricted, $note);
+        }
+
+        public static function BlocksDeleteService(array $request_body){
+            require_admin();
+            Places::DeleteBlock(self::id($request_body));
+        }
+
+        public static function HallsCreateService(array $request_body){
+            require_admin();
+            [$name, $restricted, $note] = self::placeInput($request_body, "Hall name");
+            Places::CreateHall(self::id($request_body, 'block_id'), self::optionalId($request_body, 'floor_id'), $name, $restricted, $note);
+        }
+
+        public static function HallsUpdateService(array $request_body){
+            require_admin();
+            [$name, $restricted, $note] = self::placeInput($request_body, "Hall name");
+            Places::UpdateHall(self::id($request_body), self::id($request_body, 'block_id'), self::optionalId($request_body, 'floor_id'), $name, $restricted, $note);
+        }
+
+        public static function HallsDeleteService(array $request_body){
+            require_admin();
+            Places::DeleteHall(self::id($request_body));
+        }
+
+        public static function FloorsCreateService(array $request_body){
+            require_admin();
+            [$name, $restricted, $note] = self::placeInput($request_body, "Floor name");
+            Places::CreateFloor(self::id($request_body, 'block_id'), $name, $restricted, $note);
+        }
+
+        public static function FloorsUpdateService(array $request_body){
+            require_admin();
+            [$name, $restricted, $note] = self::placeInput($request_body, "Floor name");
+            Places::UpdateFloor(self::id($request_body), $name, $restricted, $note);
+        }
+
+        public static function FloorsDeleteService(array $request_body){
+            require_admin();
+            Places::DeleteFloor(self::id($request_body));
+        }
+
+        public static function HallsLinkService(array $request_body){
+            require_admin();
+            $blockKey = $request_body['block_key'] ?? '';
+            $hallKey = $request_body['hall_key'] ?? '';
+            if(!is_string($blockKey) || !is_string($hallKey) || !preg_match('/^[A-Z0-9]{0,100}$/',$blockKey) || !preg_match('/^[A-Z0-9]{1,100}$/',$hallKey)){
+                send_error("The request was not understood.", 400);
+            }
+            Places::LinkUnmatched($blockKey, $hallKey, self::id($request_body, 'hall_id'));
+        }
+
+        // Block, floor or hall form: name (stored in capitals), Restricted switch, optional note.
+        private static function placeInput(array $body, string $label): array{
+            $name = place_name(self::text($body,'name',100,$label)); // '' is refused by Places
+            $restricted = ($body['is_restricted'] ?? false) === true;
+            $note = self::text($body,'note',255,"Note");
+            return [$name, $restricted, $note === '' ? null : $note];
         }
 
         // Semester form: name, start date, end date (YYYY-MM-DD).
@@ -236,8 +334,14 @@
             ];
         }
 
-        private static function id(array $body): int{
-            $id = $body['id'] ?? null;
+        // An id, or null when missing/null/"" (e.g. a hall with no floor).
+        private static function optionalId(array $body, string $key): ?int{
+            $value = $body[$key] ?? null;
+            return ($value === null || $value === '') ? null : self::id($body, $key);
+        }
+
+        private static function id(array $body, string $key = 'id'): int{
+            $id = $body[$key] ?? null;
             if(!is_numeric($id) || (int)$id < 1){
                 send_error("The request was not understood.", 400);
             }

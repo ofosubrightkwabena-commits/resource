@@ -1,0 +1,17 @@
+# Starts the timetable reader on boot. backend/setup/reader_setup.sh fills in
+# __USER__ and __APP_DIR__ and installs this as /etc/systemd/system/wiuc-timetable-reader.service.
+[Unit]
+Description=WIUC timetable reader
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=__USER__
+WorkingDirectory=__APP_DIR__
+EnvironmentFile=__APP_DIR__/.env
+ExecStart=__APP_DIR__/.venv/bin/gunicorn app:app --workers 1 --threads 8 --bind 127.0.0.1:${READER_PORT}
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

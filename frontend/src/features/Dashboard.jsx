@@ -215,8 +215,8 @@ function Dashboard() {
                     : "Not started yet"}
               </span>
             </div>
-            {currentBooking.hall_code && (
-              <span className="ar-room-code">CODE: {currentBooking.hall_code}</span>
+            {currentBooking.block_name && (
+              <span className="ar-room-code">{currentBooking.block_name}</span>
             )}
           </div>
           <div className="ar-current-course">
@@ -303,14 +303,14 @@ function Dashboard() {
         ) : (
           <div className="ar-schedule-list">
             {upcomingSchedule.map((item, index) => (
-              <article className="ar-schedule-item" key={item.id ?? `${item.start_time}-${item.hall_code}-${index}`}>
+              <article className="ar-schedule-item" key={item.id ?? `${item.start_time}-${item.hall_name}-${index}`}>
                 <div className="ar-time-block">
                   <strong>{formatTime(item.start_time)}</strong>
                   <span>TODAY</span>
                 </div>
                 <div className="ar-schedule-details">
                   <div className="ar-schedule-title-row">
-                    {item.hall_code && <span className="ar-hall-chip">{item.hall_code}</span>}
+                    {item.hall_name && <span className="ar-hall-chip">{item.hall_name}</span>}
                     <h3>{item.course_title || item.course_code || "Scheduled session"}</h3>
                   </div>
                   <p>

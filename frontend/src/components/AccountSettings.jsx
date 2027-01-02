@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { apiRequest } from '../services/api';
 import './accountsettings.css';
@@ -25,6 +25,82 @@ function ReadOnlyField({ label, value }) {
     <div className="account-readonly">
       <dt>{label}</dt>
       <dd>{value || '—'}</dd>
+    </div>
+  );
+}
+
+function formatSavedDate(value) {
+  if (!value) return '';
+  const date = new Date(`${value.replace(' ', 'T')}Z`); // stored in UTC
+  return Number.isNaN(date.getTime()) ? '' : date.toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
+}
+
+// The rep's timetable for this semester, and the way to replace it (on the onboarding page).
+function TimetableSection() {
+  const [state, setState] = useState(null);
+  const [error, setError] = useState('');
+
+  const load = useCallback(() => apiRequest('timetable-state').then(
+    (data) => setState(data),
+    (err) => setError(err.message),
+  ), []);
+
+  useEffect(() => {
+    load();
+  }, [load]);
+
+  if (error) return <FormMessage message={{ type: 'error', text: error }} />;
+  if (!state) return <p className="account-hint">Loading…</p>;
+  if (!state.semester) {
+    return <p className="account-hint">There is no active semester, so there is no timetable to replace.</p>;
+  }
+
+  const current = state.current;
+  if (state.school_timetable) {
+    // The admin imported the school's timetable: the rep's lectures come from their class group.
+    return (
+      <div className="account-form">
+        <dl className="account-readonly-list">
+          <ReadOnlyField label="Semester" value={state.semester_name} />
+          <ReadOnlyField label="Class group" value={current?.class_group ?? null} />
+          <ReadOnlyField label="Lectures" value={current ? String(current.lectures) : null} />
+        </dl>
+        <p className="account-hint">
+          Your lectures come from the school's timetable. If you picked the wrong class group, change it;
+          lectures you passed on that the new group doesn't have are taken off Pass it on.
+        </p>
+        <button
+          type="button"
+          className="account-button"
+          onClick={() => window.location.assign('/public/onboard.html?replace=1')}
+        >
+          Change class group
+        </button>
+      </div>
+    );
+  }
+
+  const left = state.uploads_left_today;
+  return (
+    <div className="account-form">
+      <dl className="account-readonly-list">
+        <ReadOnlyField label="Semester" value={state.semester_name} />
+        <ReadOnlyField label="Lectures" value={current ? String(current.lectures) : null} />
+        <ReadOnlyField label="Saved" value={current ? formatSavedDate(current.saved_at) : null} />
+      </dl>
+      <p className="account-hint">
+        If your class timetable changes, upload a new screenshot. It replaces this one once you save it,
+        and lectures you passed on from the old one are taken off Pass it on.
+      </p>
+      {left === 0 && <p className="account-hint">You've used today's uploads. You can replace it tomorrow.</p>}
+      <button
+        type="button"
+        className="account-button"
+        disabled={left === 0}
+        onClick={() => window.location.assign('/public/onboard.html?replace=1')}
+      >
+        Replace timetable
+      </button>
     </div>
   );
 }
@@ -224,6 +300,11 @@ function AccountSettings({ open, onClose, rep, onRepChange, sessionKey }) {
                 <ReadOnlyField label="Cohort" value={rep.cohort_name} />
               </dl>
               <p className="account-hint">These details are managed by the admin. Contact them if anything is wrong.</p>
+            </section>
+
+            <section className="account-section" aria-labelledby="account-timetable-heading">
+              <h3 id="account-timetable-heading">Class timetable</h3>
+              {open && <TimetableSection />}
             </section>
 
             <section className="account-section" aria-labelledby="account-contact-heading">

@@ -3,6 +3,7 @@
     require_once __DIR__ . '/../helpers/json.php';
     require_once __DIR__ . '/reps.php';
     require_once __DIR__ . '/bookings.php';
+    require_once __DIR__ . '/../../shared/free_halls.php';
 
     // The signed-in admin's own details, and the Overview summary.
     class AdminProfile{
@@ -55,6 +56,7 @@
                 "profile" => self::load($adminId),
                 "reps" => CourseReps::counts(),
                 "bookings_today" => Bookings::todaySummary(),
+                "free_halls" => free_halls_status(),
                 "recent_reps" => $recent,
                 "active_admins" => (int)$active['n'],
                 "signed_in_at" => isset($_SESSION['signed_in_at']) ? gmdate('Y-m-d H:i:s',(int)$_SESSION['signed_in_at']) : null

@@ -67,7 +67,7 @@ function PassOnForm({ onPassed }) {
       const r = data.release;
       setFields(EMPTY);
       setSuccess(
-        `Passed on. ${r.hall_code} on ${r.day_name}s ${r.start_time}–${r.end_time} is now listed in Browse Halls for other reps to book.`
+        `Passed on. ${r.hall_name} on ${r.day_name}s ${r.start_time}–${r.end_time} is now listed in Browse Halls for other reps to book.`
       );
       onPassed();
     } catch (err) {
@@ -88,7 +88,7 @@ function PassOnForm({ onPassed }) {
       <div className="pio-grid">
         <label className="pio-field">
           <span>Hall</span>
-          <input type="text" maxLength={100} placeholder="e.g. LH-A" autoCapitalize="characters" spellCheck={false}
+          <input type="text" maxLength={100} placeholder="e.g. 2ND FLOOR HALL A" autoCapitalize="characters" spellCheck={false}
             value={fields.hall} onChange={update("hall")} disabled={busy} required />
         </label>
         <label className="pio-field">
@@ -147,8 +147,8 @@ function ReleaseCard({ release, onReclaimed }) {
       const data = await apiRequest("reclaim", { method: "POST", body: { release_id: release.id } });
       onReclaimed(
         data.booked_today
-          ? `Reclaimed. ${release.hall_code} is booked by another rep today, so it's your class's again from tomorrow.`
-          : `Reclaimed. ${release.hall_code} on ${release.day_name}s ${release.start_time}–${release.end_time} is your class's again.`
+          ? `Reclaimed. ${release.hall_name} is booked by another rep today, so it's your class's again from tomorrow.`
+          : `Reclaimed. ${release.hall_name} on ${release.day_name}s ${release.start_time}–${release.end_time} is your class's again.`
       );
     } catch (err) {
       if (redirectIfSignedOut(err)) return;
@@ -161,7 +161,7 @@ function ReleaseCard({ release, onReclaimed }) {
     <li className="pio-card pio-release">
       <div className="pio-release-top">
         <div className="pio-release-main">
-          <p className="pio-eyebrow">{release.hall_code} · {release.course_code}</p>
+          <p className="pio-eyebrow">{release.block_name} · {release.course_code}</p>
           <h3>{release.day_name}s · {release.start_time}–{release.end_time}</h3>
           <p className="pio-release-hall">{release.hall_name}</p>
           {release.note && <p className="pio-release-note">{release.note}</p>}
@@ -176,7 +176,7 @@ function ReleaseCard({ release, onReclaimed }) {
       {confirming ? (
         <div className="pio-confirm" role="group" aria-label="Confirm reclaim">
           <p>
-            Reclaim this lecture? {release.hall_code} on {release.day_name}s {release.start_time}–{release.end_time} will
+            Reclaim this lecture? {release.hall_name} on {release.day_name}s {release.start_time}–{release.end_time} will
             be blocked for your class again and removed from Browse Halls.
           </p>
           <div className="pio-actions">

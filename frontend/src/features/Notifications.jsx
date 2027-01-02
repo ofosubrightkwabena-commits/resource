@@ -14,6 +14,7 @@ const TYPE_INFO = {
   password_changed:  { heading: "Password Changed",      eyebrow: "ACCOUNT" },
   password_reset:    { heading: "Password Reset by Admin", eyebrow: "ACCOUNT", tone: "warning" },
   account_reinstated: { heading: "Access Restored",      eyebrow: "ACCOUNT" },
+  release_dropped:   { heading: "Passed-on Lecture Removed", eyebrow: "PASS IT ON", tone: "warning" },
 };
 
 const TABS = [
@@ -42,7 +43,7 @@ function matchesTab(notification, tab) {
 function matchesSearch(notification, query) {
   if (!query) return true;
   const b = notification.booking ?? {};
-  return [displayTitle(notification), notification.message, b.course_code, b.course_title, b.hall_code, b.hall_name, b.day_name]
+  return [displayTitle(notification), notification.message, b.course_code, b.course_title, b.hall_name, b.block_name, b.day_name]
     .filter(Boolean)
     .some((value) => value.toLowerCase().includes(query));
 }
@@ -109,7 +110,7 @@ function NotificationCard({ notification, onMarkRead }) {
               {booking.day_name} • {booking.start_time} – {booking.end_time}
             </p>
             <p className="nt-slot-hall">
-              {booking.hall_name} ({booking.hall_code})
+              {booking.hall_name} ({booking.block_name})
             </p>
           </>
         )}

@@ -1,0 +1,5 @@
+gradio_client==2.7.2   # the version python_client.py was tested with
+flask
+gunicorn
+python-dotenv
+beautifulsoup4   # html_parser.py (school timetable pages)

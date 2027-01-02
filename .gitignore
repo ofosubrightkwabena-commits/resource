@@ -1,6 +1,10 @@
 # Database credentials (written by backend/setup/setup.sh)
 backend/db_credentials.php
 
+# Timetable reader: virtual environment and Python cache (its .env is covered below)
+backend/timetable_reader/.venv/
+backend/timetable_reader/__pycache__/
+
 # Uploaded files
 backend/uploads/
 
@@ -13,8 +17,12 @@ backend/setup/client.backend.conf
 
 # Kept local only (admin portal site)
 backend/setup/admin.backend.conf
+backend/setup/reader_setup.sh
 
 # Environment files (secrets) in any folder; .env.example templates can be committed
 .env
 .env.*
 !.env.example
+
+# Working notes for Claude sessions (kept local for now)
+HANDOFF.md

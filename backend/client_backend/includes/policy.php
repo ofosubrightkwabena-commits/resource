@@ -36,6 +36,32 @@
         return $row ? (int)$row['id'] : null;
     }
 
+    // True while the rep hasn't saved their own timetable for the current semester: every
+    // semester they upload it again, and until then only the onboarding page works for them.
+    // A timetable the admin entered for them doesn't count. With no current semester
+    // nobody is held back (there is nothing to upload to).
+    // Once the admin has imported the school timetable for the semester, it is the only
+    // source: the rep must pick their class group in it instead (a screenshot no longer
+    // counts), and pick again if a newer import no longer has their group.
+    function rep_needs_timetable(int $repId): bool {
+        $termId = current_term_id();
+        if ($termId === null) {
+            return false;
+        }
+        $stmt = db()->prepare(
+            "SELECT 1 FROM timetable_uploads
+             WHERE rep_id = ? AND term_id = ? AND status = 'verified'
+               AND IF(EXISTS (SELECT 1 FROM timetable_uploads s
+                              WHERE s.term_id = ? AND s.source = 'school_html' AND s.is_current = 1 AND s.status = 'verified'),
+                      source = 'school_group' AND is_current = 1,
+                      source = 'rep_screenshot')
+             LIMIT 1"
+        );
+        $stmt->bind_param("iii", $repId, $termId, $termId);
+        $stmt->execute();
+        return $stmt->get_result()->num_rows === 0;
+    }
+
     // Department and cohort names for codes (backend/shared/academics.php).
     function academic_names(?string $departmentCode, ?string $cohortCode): array {
         static $academics = null;

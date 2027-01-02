@@ -1,6 +1,7 @@
 <?php
     require_once __DIR__ . '/../db_connect/config.php';
     require_once __DIR__ . '/../includes/policy.php';
+    require_once __DIR__ . '/../../shared/halls.php';
 
     // A booking rule was broken; the message is safe to show to the rep.
     class BookingError extends RuntimeException{
@@ -44,16 +45,6 @@
                 );
             }
 
-            $stmt = $conn->prepare(
-                "SELECT 1 FROM hall_free_slots f JOIN halls h ON h.id = f.hall_id AND h.is_active = 1
-                 WHERE f.term_id = ? AND f.hall_id = ? AND f.day_of_week = ? AND f.period_id = ?"
-            );
-            $stmt->bind_param("iiii", $termId, $hallId, $weekday, $periodId);
-            $stmt->execute();
-            if ($stmt->get_result()->num_rows === 0) {
-                throw new BookingError("That hall has a scheduled lecture in {$period['label']} today, or doesn't exist.", 409);
-            }
-
             $conn->begin_transaction();
             try {
                 // Lock the rep's row so two parallel requests can't both pass the daily limit.
@@ -61,6 +52,23 @@
                 $stmt->bind_param("i", $repId);
                 $stmt->execute();
                 $stmt->get_result()->free(); // read the result, or mysqli is "out of sync"
+
+                // The slot must be free in the timetables and the hall open (not restricted).
+                // FOR SHARE: a free-hall rebuild (new timetable, hall restricted...) waits
+                // for this booking, or this booking waits for the rebuild and sees its result.
+                $stmt = $conn->prepare(
+                    "SELECT f.id FROM hall_free_slots f
+                     JOIN halls  h  ON h.id = f.hall_id
+                     JOIN blocks bl ON bl.id = h.block_id
+                     WHERE f.term_id = ? AND f.hall_id = ? AND f.day_of_week = ? AND f.period_id = ?
+                       AND " . HALL_IS_OPEN_SQL . "
+                     FOR SHARE OF f"
+                );
+                $stmt->bind_param("iiii", $termId, $hallId, $weekday, $periodId);
+                $stmt->execute();
+                if ($stmt->get_result()->num_rows === 0) {
+                    throw new BookingError("That hall has a scheduled lecture in {$period['label']} today, isn't open for booking, or doesn't exist.", 409);
+                }
 
                 $stmt = $conn->prepare(
                     "SELECT COUNT(*) AS n FROM bookings
@@ -133,7 +141,7 @@
                 $stmt->execute();
 
                 self::notify($repId, $bookingId, 'booking_started', 'Lecture started',
-                    "{$booking['hall_code']} is in use for {$booking['label']} until " . substr($booking['end_time'], 0, 5) . ".");
+                    "{$booking['hall_name']} is in use for {$booking['label']} until " . substr($booking['end_time'], 0, 5) . ".");
                 $conn->commit();
             } catch (Throwable $e) {
                 $conn->rollback();
@@ -171,7 +179,7 @@
                 $stmt->execute();
                 $withdrawn = $stmt->affected_rows;
 
-                $message = "You cancelled your booking of {$booking['hall_code']} for {$booking['label']} ("
+                $message = "You cancelled your booking of {$booking['hall_name']} ({$booking['block_name']}) for {$booking['label']} ("
                     . substr($booking['start_time'], 0, 5) . "). The hall is free for others to book.";
                 if ($withdrawn > 0) {
                     $message .= " Your equipment " . ($withdrawn === 1 ? "request was" : "requests were") . " withdrawn.";
@@ -360,12 +368,14 @@
         // Locks one of the rep's bookings for update (call inside a transaction).
         private static function lockOwn(int $repId, int $bookingId): array {
             $stmt = db()->prepare(
-                "SELECT b.id, b.status, b.booking_date, p.label, p.start_time, p.end_time, h.hall_code
+                "SELECT b.id, b.status, b.booking_date, p.label, p.start_time, p.end_time,
+                        h.name AS hall_name, bl.name AS block_name
                  FROM bookings b
-                 JOIN periods p ON p.id = b.period_id
-                 JOIN halls   h ON h.id = b.hall_id
+                 JOIN periods p  ON p.id = b.period_id
+                 JOIN halls   h  ON h.id = b.hall_id
+                 JOIN blocks  bl ON bl.id = h.block_id
                  WHERE b.id = ? AND b.rep_id = ?
-                 FOR UPDATE"
+                 FOR UPDATE OF b"
             );
             $stmt->bind_param("ii", $bookingId, $repId);
             $stmt->execute();
@@ -384,12 +394,13 @@
 
         private static function selectSql(): string {
             return "SELECT b.id, b.booking_date, b.status, b.purpose, b.created_at, b.activated_at,
-                           h.id AS hall_id, h.hall_code, h.name AS hall_name, h.capacity,
+                           h.id AS hall_id, h.name AS hall_name, bl.name AS block_name,
                            p.id AS period_id, p.label AS period_label, p.start_time, p.end_time,
                            b.course_code, b.course_title
                     FROM bookings b
-                    JOIN halls   h ON h.id = b.hall_id
-                    JOIN periods p ON p.id = b.period_id";
+                    JOIN halls   h  ON h.id = b.hall_id
+                    JOIN blocks  bl ON bl.id = h.block_id
+                    JOIN periods p  ON p.id = b.period_id";
         }
 
         private static function shape(array $row): array {
@@ -404,9 +415,8 @@
                 "start_opens_at"   => $t['opens']->format('H:i'),
                 "overdue_at"       => $t['overdue']->format('H:i'),
                 "hall_id"          => (int)$row['hall_id'],
-                "hall_code"        => $row['hall_code'],
                 "hall_name"        => $row['hall_name'],
-                "capacity"         => (int)$row['capacity'],
+                "block_name"       => $row['block_name'],
                 "period_id"        => (int)$row['period_id'],
                 "period_label"     => $row['period_label'],
                 "start_time"       => substr($row['start_time'], 0, 5),

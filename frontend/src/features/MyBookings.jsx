@@ -190,7 +190,7 @@ function BookingCard({ booking, isToday, equipmentTypes, equipmentEnabled, loadE
 
         <div className="mb-card-main">
           <p className="mb-card-eyebrow">
-            {booking.hall_code} · {booking.period_label}
+            {booking.block_name} · {booking.period_label}
             {!isToday && <> · {formatDate(booking.booking_date)}</>}
           </p>
           <h2 className="mb-card-title">{booking.course_code} · {booking.course_title}</h2>
@@ -231,7 +231,7 @@ function BookingCard({ booking, isToday, equipmentTypes, equipmentEnabled, loadE
 
       {mode === "confirm-cancel" && (
         <div className="mb-confirm" role="group" aria-label="Confirm cancellation">
-          <p>Cancel this booking? {booking.hall_code} becomes free for other reps, and pending equipment requests are withdrawn.</p>
+          <p>Cancel this booking? {booking.hall_name} becomes free for other reps, and pending equipment requests are withdrawn.</p>
           <div className="mb-actions">
             <button type="button" className="mb-button mb-button--quiet" onClick={() => setMode(null)} disabled={busy}>Keep it</button>
             <button type="button" className="mb-button mb-button--danger" onClick={cancelBooking} disabled={busy}>

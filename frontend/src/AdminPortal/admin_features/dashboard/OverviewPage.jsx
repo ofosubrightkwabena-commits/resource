@@ -1,11 +1,14 @@
 import { useEffect, useState } from "react";
-import { getOverview } from "../../services/portalApi";
+import { calculateFreeHalls, getOverview } from "../../services/portalApi";
 import { Icon, errorText, formatDateTime, initials } from "./shared";
+import { ConfirmDialog } from "./Overlay";
+import SchoolImportModal from "./SchoolImportModal";
 
 // Landing page: who is signed in, plus a short summary of each section.
 function OverviewPage({ onApiError, onOpenProfile }) {
   const [data, setData] = useState(null);
   const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
 
   useEffect(() => {
     getOverview()
@@ -33,6 +36,7 @@ function OverviewPage({ onApiError, onOpenProfile }) {
       </section>
 
       {error && <p className="ar-dash-banner is-error" role="alert">{error}</p>}
+      {notice && <p className="ar-dash-banner is-success" role="status">{notice}</p>}
 
       <div className="ar-overview-grid">
         <section className="ar-card ar-overview-card">
@@ -60,6 +64,16 @@ function OverviewPage({ onApiError, onOpenProfile }) {
         </section>
 
         <div className="ar-overview-stack">
+        <FreeHallsCard
+          status={data?.free_halls}
+          loaded={Boolean(data)}
+          onApiError={onApiError}
+          onCalculated={(result) => {
+            setData((previous) => ({ ...previous, free_halls: result.free_halls }));
+            setNotice(result.message);
+          }}
+        />
+
         <section className="ar-card ar-overview-card">
           <div className="ar-overview-card-head">
             <h2>Timetable &amp; Reservations</h2>
@@ -118,6 +132,137 @@ function OverviewPage({ onApiError, onOpenProfile }) {
         </div>
       </div>
     </div>
+  );
+}
+
+// Free halls are only calculated for a semester once enough reps have uploaded their
+// timetables; until then reps can book passed-on lectures only. The button is always
+// shown and becomes clickable at reps_needed (or when every rep has uploaded), or at once
+// when the school timetable has been imported (optional, "Import school timetable").
+function FreeHallsCard({ status, loaded, onApiError, onCalculated }) {
+  const [confirming, setConfirming] = useState(false);
+  const [importing, setImporting] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+
+  const runCalculate = async () => {
+    setBusy(true);
+    setError("");
+    try {
+      const result = await calculateFreeHalls();
+      setConfirming(false);
+      onCalculated(result);
+    } catch (err) {
+      if (!onApiError(err)) setError(errorText(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const head = (
+    <div className="ar-overview-card-head">
+      <h2>Free Halls</h2>
+      {status && !status.calculated_at && (
+        <button
+          type="button"
+          className="ar-btn is-primary is-small"
+          disabled={!status.can_calculate}
+          onClick={() => { setError(""); setConfirming(true); }}
+        >
+          <Icon name="calculate" size={16} />
+          <span>Calculate free halls</span>
+        </button>
+      )}
+    </div>
+  );
+
+  if (!loaded) {
+    return <section className="ar-card ar-overview-card">{head}<p className="ar-muted-text">Loading…</p></section>;
+  }
+  if (!status) {
+    return (
+      <section className="ar-card ar-overview-card">
+        {head}
+        <p className="ar-muted-text">
+          There is no current semester. Make one current on the <a className="ar-inline-link" href="#semesters">Semesters</a> page.
+        </p>
+      </section>
+    );
+  }
+
+  const target = Math.max(1, Math.min(status.reps_needed, status.reps_total));
+  const percent = Math.min(100, Math.round((status.reps_uploaded / target) * 100));
+  const calculated = Boolean(status.calculated_at);
+  const school = status.school;
+
+  return (
+    <section className="ar-card ar-overview-card">
+      {head}
+      {calculated ? (
+        <p className="ar-muted-text">
+          Calculated for {status.semester_name} on {formatDateTime(status.calculated_at)}. Free halls now
+          update automatically each time {school ? "a lecture is passed on or reclaimed" : "a rep uploads or replaces a timetable"}.
+        </p>
+      ) : school ? (
+        <p className="ar-muted-text">
+          The school timetable for {status.semester_name} is imported, so you can calculate free halls now.
+          Until you do, reps can only book passed-on lectures.
+        </p>
+      ) : (
+        <p className="ar-muted-text">
+          Reps are uploading their timetables for {status.semester_name}. Until you calculate free halls,
+          reps can only book passed-on lectures. The button works from {status.reps_needed} reps' timetables,
+          or once every rep has uploaded; waiting for more makes the free-hall list more accurate.
+        </p>
+      )}
+      <div className="ar-overview-counts ar-overview-counts-3">
+        <Count label={school ? "Reps with a class" : "Reps uploaded"} value={status.reps_uploaded} tone="amber" />
+        <Count label="Reps in total" value={status.reps_total} />
+        <Count label={calculated || school ? "Status" : "Needed"} value={calculated ? "Live" : school ? "Ready" : target} />
+      </div>
+      {!calculated && !school && (
+        <div className="ar-progress" role="progressbar" aria-label="Timetables uploaded"
+          aria-valuemin={0} aria-valuemax={target} aria-valuenow={Math.min(status.reps_uploaded, target)}>
+          <span style={{ width: `${percent}%` }} />
+        </div>
+      )}
+      {confirming && (
+        <ConfirmDialog
+          title="Calculate free halls"
+          icon="calculate"
+          message={school
+            ? `Calculate free halls for ${status.semester_name} from the school timetable? Reps will then be able to book every free period. This can't be undone; afterwards free halls update automatically.`
+            : `Calculate free halls for ${status.semester_name} from ${status.reps_uploaded} reps' timetables? Reps will then be able to book every free period. This can't be undone; afterwards free halls update automatically as more timetables come in.`}
+          confirmLabel="Calculate"
+          busy={busy}
+          error={error}
+          onConfirm={runCalculate}
+          onClose={() => setConfirming(false)}
+        />
+      )}
+      <div className="ar-overview-school">
+        <p className="ar-muted-text">
+          {school
+            ? `School timetable: ${school.file_name}, imported ${formatDateTime(school.imported_at)} (${school.classes} class groups, ${school.lectures} lectures). It is the only timetable for this semester.`
+            : "Optional: import the school's whole timetable page to cover every class at once. Reps then pick their class group instead of uploading."}
+        </p>
+        <button type="button" className="ar-btn is-outline is-small" onClick={() => setImporting(true)}>
+          <Icon name="upload_file" size={16} />
+          <span>{school ? "Import a newer file" : "Import school timetable"}</span>
+        </button>
+      </div>
+      {importing && (
+        <SchoolImportModal
+          semesterName={status.semester_name}
+          onApiError={onApiError}
+          onClose={() => setImporting(false)}
+          onSaved={(result) => {
+            setImporting(false);
+            onCalculated(result);
+          }}
+        />
+      )}
+    </section>
   );
 }
 

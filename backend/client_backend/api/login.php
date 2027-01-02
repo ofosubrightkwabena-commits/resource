@@ -3,6 +3,7 @@
     require_once __DIR__ . '/../includes/session.php';
     require_once __DIR__ . '/../db_connect/config.php';
     require_once __DIR__ . '/../includes/policy.php';
+    require_once __DIR__ . '/../../shared/timetable_files.php';
 
     class AuthenticateUser{
         // Hash used when the email is unknown, so a wrong email takes as long as a wrong password.
@@ -11,7 +12,7 @@
         public static function Authlogin(string $email, string $password){
             $conn = db();
             // Pending = added by an admin, never signed in. Suspended reps can't sign in.
-            $stmt = $conn->prepare("SELECT id, password_hash, onboarded_at FROM course_reps WHERE email = ? AND status IN ('pending','active')");
+            $stmt = $conn->prepare("SELECT id, password_hash FROM course_reps WHERE email = ? AND status IN ('pending','active')");
             $stmt->bind_param("s",$email);
             $stmt->execute();
             $row = $stmt->get_result()->fetch_assoc();
@@ -42,8 +43,10 @@
             $_SESSION['rep_id'] = (int)$row['id'];
             session_write_close();
 
-            // Reps who haven't uploaded a timetable yet go to onboarding first.
-            $redirect = $row['onboarded_at'] === null ? "/public/onboard.html" : "/dashboard";
+            timetable_files_cleanup_if_due(); // at most once a day
+
+            // Reps who haven't uploaded their timetable for this semester go to onboarding first.
+            $redirect = rep_needs_timetable((int)$row['id']) ? "/public/onboard.html" : "/dashboard";
             send_json(["success" => true, "redirect" => $redirect]);
         }
 
@@ -55,7 +58,8 @@
             $stmt->bind_param("i", $repId);
             $stmt->execute();
             $rep = $stmt->get_result()->fetch_assoc();
-            return $rep + academic_names($rep['department_code'], $rep['cohort_code']);
+            return $rep + academic_names($rep['department_code'], $rep['cohort_code'])
+                + ["needs_timetable" => rep_needs_timetable($repId)];
         }
     }
 ?>

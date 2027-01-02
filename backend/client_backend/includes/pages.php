@@ -6,6 +6,7 @@
     require_once __DIR__ . '/../services/accountservice.php';
     require_once __DIR__ . '/../services/notificationservice.php';
     require_once __DIR__ . '/../services/releaseservice.php';
+    require_once __DIR__ . '/../services/timetableservice.php';
 
     // Session
     Router::post('login',  [Auth::class, 'Authservice']);
@@ -35,6 +36,15 @@
     Router::get('my-releases',  [ReleaseService::class, 'MyReleases']);
     Router::post('pass-on',     [ReleaseService::class, 'PassOn']);
     Router::post('reclaim',     [ReleaseService::class, 'Reclaim']);
+
+    // Onboarding: timetable upload, reading, correction and submit
+    Router::get('timetable-state',   [TimetableService::class, 'State']);
+    Router::post('timetable-upload', [TimetableService::class, 'Upload']);
+    Router::get('timetable-status',  [TimetableService::class, 'Status']);
+    Router::post('timetable-check',  [TimetableService::class, 'Check']);
+    Router::post('timetable-submit', [TimetableService::class, 'Submit']);
+    Router::post('timetable-discard', [TimetableService::class, 'Discard']);
+    Router::post('timetable-choose-group', [TimetableService::class, 'ChooseGroup']);
 
     Router::dispatch();
 ?>

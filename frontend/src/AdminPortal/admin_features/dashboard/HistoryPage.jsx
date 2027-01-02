@@ -138,7 +138,7 @@ function HistoryPage({ options, onApiError }) {
                   <td>
                     <div className="ar-rep-id">
                       <span className="ar-history-main">{b.hall.name}</span>
-                      <span className="ar-mono ar-muted">{b.hall.code}</span>
+                      <span className="ar-mono ar-muted">{b.hall.block}</span>
                     </div>
                   </td>
                   <td>

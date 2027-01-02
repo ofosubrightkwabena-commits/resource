@@ -92,9 +92,8 @@ function HallCard({ hall, limitReached, opensAt, onReserve }) {
     <article className="bh-hall" aria-labelledby={`hall-${hall.hall_id}`}>
       <header className="bh-hall-head">
         <div>
-          <p className="bh-hall-code">{hall.hall_code}</p>
+          <p className="bh-hall-code">{hall.block}</p>
           <h2 id={`hall-${hall.hall_id}`}>{hall.name}</h2>
-          {hall.building && <p className="bh-hall-building">{hall.building}</p>}
         </div>
         {hall.is_verified && (
           <div className="bh-hall-meta">
@@ -191,7 +190,7 @@ function BookingDialog({ target, onClose, onBooked, onFailed }) {
         aria-labelledby="bh-dialog-title"
       >
         <header className="bh-dialog-head">
-          <p className="bh-hall-code">{hall.hall_code} · TODAY</p>
+          <p className="bh-hall-code">{hall.block} · TODAY</p>
           <h2 id="bh-dialog-title">Reserve {hall.name}</h2>
           <p className="bh-dialog-time">
             {period.label} · {period.start_time}–{period.end_time}
@@ -326,6 +325,8 @@ function BrowseHalls() {
   const limitReached = used >= max;
   const opensAt = data?.bookings_open_at ?? "06:00";
   const bookingsOpen = data?.bookings_open ?? true;
+  // false until the admin calculates free halls for the semester: only passed-on lectures are listed
+  const freeHallsReady = data?.free_halls_ready ?? true;
   const halls = data?.day === selectedDay ? data.halls : [];
   const loading = status === "loading";
 
@@ -426,13 +427,22 @@ function BrowseHalls() {
       {booked && (
         <div className="bh-message bh-message--success" role="status">
           <p>
-            Reserved <strong>{booked.hall_code}</strong> for {booked.period_label} ({booked.start_time}–{booked.end_time}).
+            Reserved <strong>{booked.hall_name}</strong> ({booked.block_name}) for {booked.period_label} ({booked.start_time}–{booked.end_time}).
             Press Start lecture from {booked.start_opens_at}; if it hasn't started by {booked.overdue_at}, an
             administrator may release the hall.
           </p>
           <button type="button" className="bh-text-action" onClick={() => navigate("/bookings")}>
             VIEW MY BOOKINGS →
           </button>
+        </div>
+      )}
+
+      {!freeHallsReady && (
+        <div className="bh-message bh-message--info" role="status">
+          <p>
+            Free halls will be available once enough classes have uploaded their timetables. For now you can
+            book lectures that other reps have passed on, on their day and at their times.
+          </p>
         </div>
       )}
 
@@ -459,8 +469,9 @@ function BrowseHalls() {
           <p className="bh-empty" role="status">Loading halls…</p>
         ) : status === "error" ? null : halls.length === 0 ? (
           <p className="bh-empty">
-            No free halls on {DAYS[selectedDay - 1]}: every hall has a lecture in every period, or no timetables
-            have been uploaded yet.
+            {freeHallsReady
+              ? `No free halls on ${DAYS[selectedDay - 1]}: every hall has a lecture in every period, or no timetables have been uploaded yet.`
+              : `No passed-on lectures on ${DAYS[selectedDay - 1]}.`}
           </p>
         ) : (
           halls.map((hall) => (

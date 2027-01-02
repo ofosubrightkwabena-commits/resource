@@ -28,6 +28,20 @@
     Router::post('terms.update',[Portal::class,'TermsUpdateService']);
     Router::post('terms.set_current',[Portal::class,'TermsSetCurrentService']);
     Router::post('terms.delete',[Portal::class,'TermsDeleteService']);
+    Router::post('freehalls.calculate',[Portal::class,'FreeHallsCalculateService']);
+    Router::post('school.preview',[Portal::class,'SchoolPreviewService']);
+    Router::post('school.save',[Portal::class,'SchoolSaveService']);
+    Router::post('halls.list',[Portal::class,'HallsListService']);
+    Router::post('blocks.create',[Portal::class,'BlocksCreateService']);
+    Router::post('blocks.update',[Portal::class,'BlocksUpdateService']);
+    Router::post('blocks.delete',[Portal::class,'BlocksDeleteService']);
+    Router::post('halls.create',[Portal::class,'HallsCreateService']);
+    Router::post('halls.update',[Portal::class,'HallsUpdateService']);
+    Router::post('halls.delete',[Portal::class,'HallsDeleteService']);
+    Router::post('floors.create',[Portal::class,'FloorsCreateService']);
+    Router::post('floors.update',[Portal::class,'FloorsUpdateService']);
+    Router::post('floors.delete',[Portal::class,'FloorsDeleteService']);
+    Router::post('halls.link',[Portal::class,'HallsLinkService']);
 
     Router::dispatch();
 ?>

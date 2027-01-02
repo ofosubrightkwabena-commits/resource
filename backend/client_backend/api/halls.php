@@ -1,6 +1,8 @@
 <?php
     require_once __DIR__ . '/../db_connect/config.php';
+    require_once __DIR__ . '/../../shared/free_halls.php';
     require_once __DIR__ . '/../includes/policy.php';
+    require_once __DIR__ . '/../../shared/halls.php';
 
     class Halls{
         /**
@@ -30,6 +32,8 @@
                 "booking_closes_after_minutes" => BOOKING_CLOSES_AFTER_MINUTES,
                 "bookings_open_at"     => BOOKINGS_OPEN_AT,
                 "bookings_open"        => now_time() >= BOOKINGS_OPEN_AT . ':00',
+                // false until the admin calculates free halls: only passed-on lectures are listed
+                "free_halls_ready"     => $termId !== null && free_halls_calculated($termId),
                 "halls"      => [],
             ];
             if ($termId === null) {
@@ -37,13 +41,14 @@
             }
 
             $stmt = db()->prepare(
-                "SELECT h.id AS hall_id, h.hall_code, h.name, h.building, h.capacity, h.is_verified,
+                "SELECT h.id AS hall_id, h.name, bl.name AS block_name, h.is_verified,
                         p.id AS period_id, p.label, p.start_time, p.end_time
                  FROM hall_free_slots f
-                 JOIN halls   h ON h.id = f.hall_id   AND h.is_active = 1
-                 JOIN periods p ON p.id = f.period_id AND p.is_active = 1
-                 WHERE f.term_id = ? AND f.day_of_week = ?
-                 ORDER BY h.hall_code, p.sort_order"
+                 JOIN halls   h  ON h.id = f.hall_id
+                 JOIN blocks  bl ON bl.id = h.block_id
+                 JOIN periods p  ON p.id = f.period_id AND p.is_active = 1
+                 WHERE f.term_id = ? AND f.day_of_week = ? AND " . HALL_IS_OPEN_SQL . "
+                 ORDER BY bl.name, h.name, p.sort_order"
             );
             $stmt->bind_param("ii", $termId, $day);
             $stmt->execute();
@@ -60,10 +65,8 @@
                 if (!isset($halls[$hallId])) {
                     $halls[$hallId] = [
                         "hall_id"     => $hallId,
-                        "hall_code"   => $row['hall_code'],
                         "name"        => $row['name'],
-                        "building"    => $row['building'],
-                        "capacity"    => (int)$row['capacity'],
+                        "block"       => $row['block_name'],
                         "is_verified" => (bool)$row['is_verified'],
                         "periods"     => [],
                     ];
@@ -115,9 +118,10 @@
             $stmt = db()->prepare(
                 "SELECT COUNT(*) AS n
                  FROM hall_free_slots f
-                 JOIN halls   h ON h.id = f.hall_id   AND h.is_active = 1
-                 JOIN periods p ON p.id = f.period_id AND p.is_active = 1
-                 WHERE f.term_id = ? AND f.day_of_week = ?
+                 JOIN halls   h  ON h.id = f.hall_id
+                 JOIN blocks  bl ON bl.id = h.block_id
+                 JOIN periods p  ON p.id = f.period_id AND p.is_active = 1
+                 WHERE f.term_id = ? AND f.day_of_week = ? AND " . HALL_IS_OPEN_SQL . "
                    AND p.start_time <= ? AND p.end_time > ?
                    AND NOT EXISTS (
                        SELECT 1 FROM bookings b
@@ -147,7 +151,7 @@
         }
 
         private static function verifiedHallCount(): int {
-            return (int)db()->query("SELECT COUNT(*) AS n FROM halls WHERE is_active = 1 AND is_verified = 1")
+            return (int)db()->query("SELECT COUNT(*) AS n FROM halls h JOIN blocks bl ON bl.id = h.block_id WHERE h.is_verified = 1 AND " . HALL_IS_OPEN_SQL)
                 ->fetch_assoc()['n'];
         }
 
@@ -167,7 +171,7 @@
             return $set;
         }
 
-        // "hallId-periodId" freed on this weekday by a passed-on lecture.
+        // "hallId-periodId" freed on this weekday by a passed-on lecture (periods inside it).
         private static function releasedOn(int $termId, int $day): array {
             $stmt = db()->prepare(
                 "SELECT DISTINCT e.hall_id, p.id AS period_id
@@ -175,7 +179,7 @@
                  JOIN timetable_entries e ON e.id = r.entry_id AND e.hall_id IS NOT NULL
                  JOIN timetable_uploads u ON u.id = e.upload_id
                       AND u.term_id = ? AND u.is_current = 1 AND u.status = 'verified'
-                 JOIN periods p ON p.is_active = 1 AND e.start_time < p.end_time AND e.end_time > p.start_time
+                 JOIN periods p ON p.is_active = 1 AND p.start_time >= e.start_time AND p.end_time <= e.end_time
                  WHERE e.day_of_week = ?"
             );
             $stmt->bind_param("ii", $termId, $day);
@@ -205,9 +209,10 @@
             $stmt = db()->prepare(
                 "SELECT COUNT(*) AS n
                  FROM hall_free_slots f
-                 JOIN halls   h ON h.id = f.hall_id   AND h.is_active = 1
-                 JOIN periods p ON p.id = f.period_id AND p.is_active = 1
-                 WHERE f.term_id = ? AND f.day_of_week = ? AND p.start_time >= ?
+                 JOIN halls   h  ON h.id = f.hall_id
+                 JOIN blocks  bl ON bl.id = h.block_id
+                 JOIN periods p  ON p.id = f.period_id AND p.is_active = 1
+                 WHERE f.term_id = ? AND f.day_of_week = ? AND p.start_time >= ? AND " . HALL_IS_OPEN_SQL . "
                    AND NOT EXISTS (
                        SELECT 1 FROM bookings b
                        WHERE b.hall_id = f.hall_id AND b.period_id = f.period_id

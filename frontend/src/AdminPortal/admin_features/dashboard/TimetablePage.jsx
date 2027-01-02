@@ -54,7 +54,7 @@ function TimetablePage({ options, onApiError }) {
     if (!query) return data.halls;
     return data.halls
       .map((hall) => {
-        const hallMatch = `${hall.name} ${hall.code}`.toLowerCase().includes(query);
+        const hallMatch = `${hall.name} ${hall.block}`.toLowerCase().includes(query);
         const bookings = hallMatch
           ? hall.bookings
           : hall.bookings.filter((b) =>
@@ -148,7 +148,7 @@ function TimetablePage({ options, onApiError }) {
               <tr key={hall.id}>
                 <td className="ar-hall-col">
                   <span className="ar-hall-name">{hall.name}</span>
-                  <span className="ar-hall-meta">{hall.code}</span>
+                  <span className="ar-hall-meta">{hall.block}</span>
                 </td>
                 <td className="ar-hall-slots">
                   <div className="ar-slot-grid">

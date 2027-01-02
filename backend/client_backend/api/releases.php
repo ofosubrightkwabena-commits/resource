@@ -2,12 +2,16 @@
     require_once __DIR__ . '/../db_connect/config.php';
     require_once __DIR__ . '/../includes/policy.php';
     require_once __DIR__ . '/bookings.php'; // BookingError
+    require_once __DIR__ . '/../../shared/halls.php';
 
     /**
      * "Pass it on": a rep gives up one of their own timetabled lectures because the
      * class moved to another day/time, so others can book the hall through the normal
      * booking cycle. It applies every week until the rep reclaims it. The rep types
      * the lecture's details; they must match a lecture in their own current timetable.
+     * A lecture shared with other classes (same hall, day, times and course in their
+     * timetables) is passed on for all of them at once, so only one rep can pass it on,
+     * and only that rep can reclaim it.
      */
     class Releases{
         private const DAYS = [
@@ -30,9 +34,9 @@
             return sprintf('%02d:%02d:00', $m[1], $m[2]);
         }
 
-        // "lh-a", "LH A" -> "LHA": compare codes ignoring case, spaces and punctuation.
+        // "csc 201", "CSC-201" -> "CSC201": compare ignoring case, spaces and punctuation.
         private static function canonical(?string $code): string {
-            return preg_replace('/[^A-Z0-9]/', '', strtoupper($code ?? ''));
+            return place_key($code);
         }
 
         public static function passOn(int $repId, string $hall, int $day, string $start, string $end, string $courseCode, ?string $note): array {
@@ -40,20 +44,26 @@
             if ($termId === null) {
                 throw new BookingError("There is no active semester.", 409);
             }
-            $hallKey = self::canonical($hall);
+            // The hall as on the timetable ("2ND FLOOR HALL A"), or with its block
+            // ("BLOCK D 2ND FLOOR HALL A"), or the admin's name for it.
+            $hallKey = place_key($hall);
+            $withBlock = block_key($hall);
 
             $stmt = db()->prepare(
-                "SELECT e.id, e.hall_id, e.hall_raw, e.course_code_raw, c.course_code, h.hall_code, h.name AS hall_name
+                "SELECT e.id, e.hall_id, e.hall_raw, e.course_code_raw, e.course_key, e.start_time, e.end_time, e.day_of_week,
+                        c.course_code, h.name AS hall_name
                  FROM timetable_entries e
                  JOIN timetable_uploads u ON u.id = e.upload_id
                       AND u.rep_id = ? AND u.term_id = ? AND u.is_current = 1 AND u.status = 'verified'
                  LEFT JOIN halls h ON h.id = e.hall_id
+                 LEFT JOIN blocks bl ON bl.id = h.block_id
                  LEFT JOIN courses c ON c.id = e.course_id
                  WHERE e.day_of_week = ? AND e.start_time = ? AND e.end_time = ?
-                   AND (REGEXP_REPLACE(UPPER(h.hall_code), '[^A-Z0-9]', '') = ?
-                        OR REGEXP_REPLACE(UPPER(e.hall_raw), '[^A-Z0-9]', '') = ?)"
+                   AND (e.hall_key = ? OR CONCAT(e.block_key, e.hall_key) = ?
+                        OR h.name_key = ? OR CONCAT(bl.name_key, h.name_key) = ?)
+                 LIMIT 1"
             );
-            $stmt->bind_param("iiissss", $repId, $termId, $day, $start, $end, $hallKey, $hallKey);
+            $stmt->bind_param("iiissssss", $repId, $termId, $day, $start, $end, $hallKey, $withBlock, $hallKey, $withBlock);
             $stmt->execute();
             $entry = $stmt->get_result()->fetch_assoc();
 
@@ -65,11 +75,29 @@
                 );
             }
             if ($entry['hall_id'] === null) {
-                throw new BookingError("That lecture's hall isn't linked to a known lecture hall yet, so it can't be passed on. Contact the admin.", 409);
+                throw new BookingError("That lecture's hall isn't on the admin's list of halls yet, so it can't be passed on. Contact the admin.", 409);
             }
             $timetableCourse = $entry['course_code'] ?? $entry['course_code_raw'];
             if ($timetableCourse !== null && self::canonical($timetableCourse) !== self::canonical($courseCode)) {
                 throw new BookingError("That lecture is {$timetableCourse} in your timetable, not " . strtoupper(trim($courseCode)) . ".", 422);
+            }
+
+            // Shared with another class whose rep already passed it on?
+            $stmt = db()->prepare(
+                "SELECT rep_id FROM v_released_lectures
+                 WHERE term_id = ? AND hall_id = ? AND day_of_week = ? AND start_time = ? AND end_time = ?
+                   AND (entry_id = ? OR (course_key <> '' AND course_key = ?))
+                 LIMIT 1"
+            );
+            $stmt->bind_param("iiissis", $termId, $entry['hall_id'], $entry['day_of_week'], $entry['start_time'],
+                $entry['end_time'], $entry['id'], $entry['course_key']);
+            $stmt->execute();
+            $taken = $stmt->get_result()->fetch_assoc();
+            $stmt->close();
+            if ($taken) {
+                throw new BookingError((int)($taken['rep_id'] ?? 0) === $repId
+                    ? "You've already passed this lecture on."
+                    : "Another class's rep has already passed this lecture on, so the hall is already free for others to book.", 409);
             }
 
             $stmt = db()->prepare("INSERT INTO lecture_releases (entry_id, rep_id, note) VALUES (?, ?, ?)");
@@ -138,7 +166,7 @@
             return "SELECT r.id, r.note, r.released_at, u.term_id,
                            e.day_of_week, e.start_time, e.end_time,
                            COALESCE(c.course_code, e.course_code_raw) AS course_code,
-                           h.hall_code, h.name AS hall_name,
+                           h.name AS hall_name, bl.name AS block_name,
                            (e.day_of_week = $weekday AND EXISTS (
                                SELECT 1 FROM bookings b JOIN periods p ON p.id = b.period_id
                                WHERE b.hall_id = e.hall_id AND b.booking_date = '$today'
@@ -149,6 +177,7 @@
                     JOIN timetable_entries e ON e.id = r.entry_id
                     JOIN timetable_uploads u ON u.id = e.upload_id
                     LEFT JOIN halls h ON h.id = e.hall_id
+                    LEFT JOIN blocks bl ON bl.id = h.block_id
                     LEFT JOIN courses c ON c.id = e.course_id";
         }
 
@@ -160,8 +189,8 @@
                 "day_name"     => self::DAY_NAMES[(int)$row['day_of_week']] ?? '',
                 "start_time"   => substr($row['start_time'], 0, 5),
                 "end_time"     => substr($row['end_time'], 0, 5),
-                "hall_code"    => $row['hall_code'],
                 "hall_name"    => $row['hall_name'],
+                "block_name"   => $row['block_name'],
                 "course_code"  => $row['course_code'],
                 "note"         => $row['note'],
                 "released_at"  => date(DATE_ATOM, strtotime($row['released_at'])),

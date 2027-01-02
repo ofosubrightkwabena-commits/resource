@@ -33,6 +33,11 @@ export default function App() {
     apiRequest("me")
       .then(({ rep }) => {
         if (cancelled) return;
+        // The main pages are only for reps who have uploaded this semester's timetable.
+        if (rep.needs_timetable) {
+          window.location.replace("/public/onboard.html");
+          return;
+        }
         setRep(rep);
         setReady(true);
       })
